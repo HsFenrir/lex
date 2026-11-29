@@ -1,6 +1,8 @@
 package br.com.lex.api;
 
 import org.junit.jupiter.api.Test;
+import org.openpdf.text.pdf.PdfReader;
+import org.openpdf.text.pdf.parser.PdfTextExtractor;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
@@ -15,6 +17,9 @@ import org.springframework.test.web.servlet.ResultActions;
 import tools.jackson.databind.json.JsonMapper;
 import tools.jackson.databind.JsonNode;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -386,6 +391,161 @@ class ApiContabilWebTest {
                         .andExpect(jsonPath("$.lancamento.numero").value(1))
                         .andExpect(jsonPath("$.partidas.length()").value(2));
             }
+        }
+    }
+
+    @Test
+    void exportaDocumentosIntegraisComReferenciasPaginacaoEFechamento() throws Exception {
+        Sessao titular = entrar();
+        Cenario c = empresa(titular);
+        enviar(patch(c.empresa()), titular, Map.of("razaoSocial", "Companhia Fictícia Ação e Coração"))
+                .andExpect(status().isOk());
+
+        String primeiro = null;
+        for (int i = 0; i < 55; i++) {
+            String lancamento = criarRascunhoPdf(titular, c, "Registro confirmado %03d".formatted(i));
+            if (i == 0) {
+                primeiro = lancamento;
+            }
+            var debito = new HashMap<>(partida(c.conta("1.1.01.001"), "DEBITO"));
+            if (i == 54) {
+                debito.put("historico", "Início do detalhe longo\n" + "Descrição de conferência.\n".repeat(95)
+                        + "Fim do detalhe longo");
+            }
+            enviar(post(lancamento + "/partidas"), titular, debito).andExpect(status().isCreated());
+            enviar(post(lancamento + "/partidas"), titular, partida(c.conta("4.1.001"), "CREDITO"))
+                    .andExpect(status().isCreated());
+            enviar(post(lancamento + "/confirmacao"), titular, null).andExpect(status().isOk());
+        }
+        var estorno = corpo(enviar(post(primeiro + "/estornos"), titular,
+                Map.of("exercicioDestinoId", c.exercicioId(), "periodoDestinoId", c.periodoId(),
+                        "data", "2026-11-02", "historico", "Reversão conferida")).andExpect(status().isCreated()));
+        enviar(post(c.empresa() + "/estornos/" + estorno.path("id").asString() + "/confirmacao"), titular, null)
+                .andExpect(status().isOk());
+        String rascunho = criarRascunhoPdf(titular, c, "Rascunho fictício sem escrituração");
+
+        var historico = lerPdf(titular, c, "historico", Map.of(), "historico");
+        assertThat(historico.paginas()).hasSizeGreaterThan(1);
+        assertThat(historico.texto()).contains("Companhia Fictícia Ação e Coração", "Exercício 2026",
+                "Registro confirmado 000", "Registro confirmado 054", "Rascunho fictício sem escrituração",
+                "RASCUNHO", "Reversão conferida", "Fim do detalhe longo", primeiro.substring(primeiro.lastIndexOf('/') + 1));
+
+        var filtros = Map.of("inicio", DATA, "fim", "2026-11-30");
+        var diario = lerPdf(titular, c, "diario", filtros, "diario");
+        assertThat(diario.paginas()).hasSizeGreaterThan(1);
+        assertThat(diario.paginas().stream().filter(p -> p.contains("Conta contábil")).count()).isGreaterThan(2);
+        assertThat(diario.texto()).contains("Livro Diário", "Registro confirmado 000", "Registro confirmado 054",
+                "ESTORNADO", "Estorno de", "Reversão conferida", "Fim do detalhe longo", "574,00")
+                .doesNotContain("Rascunho fictício sem escrituração");
+        var diarioJson = corpo(enviar(get(c.exercicio() + "/relatorios/diario").param("inicio", DATA)
+                .param("fim", "2026-11-30"), titular, null).andExpect(status().isOk()));
+        assertThat(diarioJson.path("totalDebitos").asString()).isEqualTo("574.00");
+
+        var razao = lerPdf(titular, c, "razao", filtros, "razao-integral");
+        assertThat(razao.paginas()).hasSizeGreaterThan(1);
+        assertThat(razao.paginas().stream().filter(p -> p.contains("1.1.01.001")).count()).isGreaterThan(1);
+        assertThat(razao.texto()).contains("Livro Razão integral", "Saldo anterior", "Totais e saldo final",
+                "Registro confirmado 000", "Registro confirmado 054", "Fim do detalhe longo");
+        var filtrosConta = new HashMap<>(filtros);
+        filtrosConta.put("contaId", c.conta("1.1.01.001"));
+        assertThat(lerPdf(titular, c, "razao", filtrosConta, "razao-conta").texto())
+                .contains("Livro Razão por conta", "1.1.01.001").doesNotContain("4.1.001");
+        assertThat(lerPdf(titular, c, "balancete", filtros, "balancete").texto())
+                .contains("Balancete de verificação", "Totais oficiais", "574,00");
+        assertThat(lerPdf(titular, c, "bp", Map.of("dataBase", "2026-11-30"), "balanco-patrimonial").texto())
+                .contains("Balanço Patrimonial", "Patrimônio Líquido", "553,50");
+        assertThat(lerPdf(titular, c, "dre", filtros, "dre").texto())
+                .contains("Demonstração do Resultado do Exercício", "RESULTADO LÍQUIDO", "553,50");
+
+        enviar(delete(rascunho), titular, null).andExpect(status().isNoContent());
+        enviar(post(c.exercicio() + "/periodos/" + c.periodoId() + "/encerramento"), titular, null)
+                .andExpect(status().isOk());
+        enviar(post(c.exercicio() + "/encerramento"), titular, null).andExpect(status().isOk());
+        assertThat(lerPdf(titular, c, "diario", Map.of("inicio", DATA, "fim", "2026-12-31"), "diario-anual").texto())
+                .contains("ENCERRAMENTO", "Encerramento anual de 2026", "ESTORNADO", "Reversão conferida");
+    }
+
+    @Test
+    void aplicaSessaoEscopoEHistoricoArquivadoNosDownloads() throws Exception {
+        Sessao titular = entrar();
+        Cenario c = empresa(titular);
+        String url = c.exercicio() + "/relatorios/diario/pdf";
+        mvc.perform(get(url).accept(MediaType.APPLICATION_PDF)).andExpect(status().isUnauthorized());
+        Sessao outro = entrar();
+        var cruzado = enviar(get(url).param("inicio", DATA).param("fim", DATA).accept(MediaType.APPLICATION_PDF),
+                outro, null).andExpect(status().isNotFound()).andExpect(jsonPath("$.code").value("RECURSO_INDISPONIVEL"));
+        var inexistente = enviar(get(url.replace(c.exercicioId(), UUID.randomUUID().toString()))
+                        .param("inicio", DATA).param("fim", DATA).accept(MediaType.APPLICATION_PDF), titular, null)
+                .andExpect(status().isNotFound());
+        assertThat(corpo(cruzado).path("detail")).isEqualTo(corpo(inexistente).path("detail"));
+        enviar(get(url).param("inicio", "2025-11-01").param("fim", DATA).accept(MediaType.APPLICATION_PDF), titular, null)
+                .andExpect(status().isUnprocessableContent()).andExpect(jsonPath("$.code").value("REGRA_CONTABIL"));
+        enviar(post(c.empresa() + "/arquivamento"), titular, Map.of("motivo", "Fim da demonstração"))
+                .andExpect(status().isOk());
+        var vazio = lerPdf(titular, c, "diario", Map.of("inicio", DATA, "fim", DATA), "diario-sem-movimento");
+        assertThat(vazio.paginas()).hasSize(1);
+        assertThat(vazio.texto()).contains("Nenhum lançamento escriturado", "0,00", "Página 1");
+        assertThat(lerPdf(titular, c, "historico", Map.of(), null).texto()).contains("Nenhum lançamento no intervalo.");
+    }
+
+    @Test
+    void preservaCentavosSinalEValorElevadoNoPdf() throws Exception {
+        Sessao titular = entrar();
+        Cenario c = empresa(titular);
+        String lancamento = criarRascunhoPdf(titular, c, "Despesa acadêmica fictícia");
+        String valor = "12345678901234567.89";
+        enviar(post(lancamento + "/partidas"), titular,
+                Map.of("contaId", c.conta("6.2.002"), "tipo", "DEBITO", "valor", valor))
+                .andExpect(status().isCreated());
+        enviar(post(lancamento + "/partidas"), titular,
+                Map.of("contaId", c.conta("1.1.01.001"), "tipo", "CREDITO", "valor", valor))
+                .andExpect(status().isCreated());
+        enviar(post(lancamento + "/confirmacao"), titular, null).andExpect(status().isOk());
+        var filtros = Map.of("inicio", DATA, "fim", DATA);
+        assertThat(lerPdf(titular, c, "dre", filtros, "dre-valor-elevado").texto())
+                .contains("-12.345.678.901.234.567,89");
+        assertThat(lerPdf(titular, c, "diario", filtros, null).texto())
+                .contains("12.345.678.901.234.567,89");
+    }
+
+    private String criarRascunhoPdf(Sessao titular, Cenario c, String historico) throws Exception {
+        return enviar(post(c.empresa() + "/lancamentos"), titular,
+                Map.of("exercicioId", c.exercicioId(), "periodoId", c.periodoId(), "data", DATA, "historico", historico))
+                .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+    }
+
+    private PdfLido lerPdf(Sessao titular, Cenario c, String relatorio, Map<String, String> filtros, String amostra)
+            throws Exception {
+        var requisicao = get(c.exercicio() + "/relatorios/" + relatorio + "/pdf").accept(MediaType.APPLICATION_PDF);
+        filtros.forEach(requisicao::param);
+        var resposta = enviar(requisicao, titular, null).andExpect(status().isOk())
+                .andExpect(header().string("Content-Type", "application/pdf"))
+                .andExpect(header().string("Content-Disposition",
+                        org.hamcrest.Matchers.matchesPattern("attachment; filename=\"lex-[a-z0-9-]+\\.pdf\"")))
+                .andExpect(header().string("Cache-Control", org.hamcrest.Matchers.containsString("no-store")))
+                .andReturn().getResponse();
+        byte[] bytes = resposta.getContentAsByteArray();
+        List<String> paginas = new ArrayList<>();
+        try (var leitor = new PdfReader(bytes)) {
+            assertThat(leitor.getNumberOfPages()).isPositive();
+            assertThat(leitor.getInfo().get("Creator")).isEqualTo("LEX");
+            var extrator = new PdfTextExtractor(leitor);
+            for (int i = 1; i <= leitor.getNumberOfPages(); i++) {
+                String pagina = extrator.getTextFromPage(i).replaceAll("\\s+", " ").strip();
+                assertThat(pagina).contains("Página " + i);
+                paginas.add(pagina);
+            }
+        }
+        if (amostra != null) {
+            Path dir = Files.createDirectories(Path.of("target", "amostras-pdf"));
+            Files.write(dir.resolve(amostra + ".pdf"), bytes);
+        }
+        return new PdfLido(paginas);
+    }
+
+    private record PdfLido(List<String> paginas) {
+        String texto() {
+            return String.join(" ", paginas);
         }
     }
 

@@ -60,6 +60,27 @@ public interface PartidaContabilRepository
 
     List<DadosPartida> findAllProjetadasByLancamentoIdOrderByIdAsc(UUID lancamentoId);
 
+    @Query("""
+            select l.id as lancamentoId, p.id as id, c.id as contaId, c.codigo as codigoConta,
+                   c.nome as nomeConta, p.tipo as tipo, p.valor as valor, p.historico as historico
+              from PartidaContabil p join p.lancamento l join p.contaContabil c
+             where l.empresaId = :empresaId and l.exercicioId = :exercicioId
+               and l.data between :inicio and :fim
+             order by l.id, p.id
+            """)
+    List<PartidaHistorico> listarHistorico(UUID empresaId, UUID exercicioId, LocalDate inicio, LocalDate fim);
+
+    interface PartidaHistorico {
+        UUID getLancamentoId();
+        UUID getId();
+        UUID getContaId();
+        String getCodigoConta();
+        String getNomeConta();
+        TipoPartida getTipo();
+        BigDecimal getValor();
+        String getHistorico();
+    }
+
     String FILTRO_ESCRITURACAO = """
             where l.empresaId = :empresaId and l.exercicioId = :exercicioId
               and l.data between :inicio and :fim

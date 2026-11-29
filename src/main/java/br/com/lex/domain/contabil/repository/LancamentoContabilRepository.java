@@ -13,6 +13,7 @@ import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
 
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
@@ -31,6 +32,33 @@ public interface LancamentoContabilRepository
             """)
     Slice<LancamentoContabil> listar(UUID empresaId, UUID exercicioId, UUID periodoId,
                                     StatusLancamento status, LocalDate inicio, LocalDate fim, Pageable pagina);
+
+    @Query("""
+            select l.id as id, l.exercicioId as exercicioId, l.periodoId as periodoId,
+                   l.data as data, l.numero as numero, l.origem as origem, l.status as status,
+                   l.historico as historico, l.estornoDeId as estornoDeId, p.mes as mes,
+                   l.confirmadoEm as confirmadoEm, u.id as confirmadoPorId
+              from LancamentoContabil l join l.periodo p left join l.confirmadoPor u
+             where l.empresaId = :empresaId and l.exercicioId = :exercicioId
+               and l.data between :inicio and :fim
+             order by l.data, l.numero asc nulls last, l.id
+            """)
+    List<RegistroHistorico> listarHistorico(UUID empresaId, UUID exercicioId, LocalDate inicio, LocalDate fim);
+
+    interface RegistroHistorico {
+        UUID getId();
+        UUID getExercicioId();
+        UUID getPeriodoId();
+        LocalDate getData();
+        Long getNumero();
+        OrigemLancamento getOrigem();
+        StatusLancamento getStatus();
+        String getHistorico();
+        UUID getEstornoDeId();
+        short getMes();
+        OffsetDateTime getConfirmadoEm();
+        UUID getConfirmadoPorId();
+    }
 
     Optional<LancamentoContabil> findByIdAndEmpresaId(
             UUID id,

@@ -1,10 +1,10 @@
 # LEX — Andamento e passagem de contexto
 
-Atualização em 29/11/2026, após a validação do incremento 11A. Meta interna em 30/11/2026 e prazo acadêmico em 02/12/2026.
+Atualização em 29/11/2026, após a revisão definitiva do incremento 11B. Meta interna em 30/11/2026 e prazo acadêmico em 02/12/2026.
 
 ## 1. Base verificada
 
-- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1`, o 10A em `0e0fabe` e o 10B em `8a90cfb`. O 10C foi publicado em `a9acb7a05b48c9cff2a4eb9714bb943451734b3c`. As referências locais `HEAD`, `main`, `origin/main` e `origin/HEAD` coincidem nesse checkpoint. O 11A está apto para commit na árvore de trabalho.
+- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1`, o 10A em `0e0fabe` e o 10B em `8a90cfb`. O 10C foi publicado em `a9acb7a05b48c9cff2a4eb9714bb943451734b3c` e o 11A em `91d6a2eaf9562204a99a6df4939975248aae8274`. As referências locais `HEAD`, `main`, `origin/main` e `origin/HEAD` coincidem no 11A. O 11B está apto para commit na árvore de trabalho.
 - O 6E foi concluído e publicado em `d2ca25a`, com a estratégia de contingência frontend e os atributos para arquivos binários. O 7A foi concluído e publicado em `23ed409`, com a estrutura de estoque PEPS e a V8. Na revisão do 7B, `HEAD` e a referência local `origin/main` apontavam para `23ed409`. O 7B foi concluído e validado na árvore de trabalho.
 - O 7B foi publicado em `a98a22e`, checkpoint de `HEAD` e da referência local `origin/main` na revisão do 8A. O 8A foi concluído e validado na árvore de trabalho, com aquisição patrimonial integrada e schema V9.
 - O 8A foi publicado em `b7684c4` (`feat: implement asset management and acquisition accounting`), checkpoint da revisão do 8B.
@@ -15,6 +15,9 @@ Atualização em 29/11/2026, após a validação do incremento 11A. Meta interna
 - No incremento 6, foram compiladas 50 fontes principais e 15 fontes de teste. Flyway V1–V7 validado, schema `public` na V7 e Hibernate em `ddl-auto: validate`.
 
 ## 2. Evidência de regressão
+
+A execução integral do 11B pelo desenvolvedor terminou em 29/11/2026 às 01:44:01 (UTC−03:00), em 05:56 min, com `BUILD SUCCESS`. Os **21 relatórios Surefire** confirmam **249 testes aprovados**, com zero falhas, erros ou ignorados. São 246 testes anteriores e três novos testes MVC de PDF. `ApiContabilWebTest` passou em 12/12, `AutenticacaoWebTest` em 16/16 e `LimiteAutenticacaoTest` em 3/3. As 112 fontes principais e 22 fontes de teste correspondem às classes compiladas antes dos relatórios. A execução usou PostgreSQL 18.4 em `lex_test`, com schema V15 e classpath sem Brotli4j. O registro `DataIntegrityViolationException` e o aviso `uk_empresa_cnpj` correspondem, respectivamente, à falha de auditoria induzida e à duplicidade cadastral dos testes existentes.
+
 
 A execução integral do 11A, feita pelo desenvolvedor, terminou em 29/11/2026 às 00:57:15 (UTC−03:00), em 07:42 min, com `BUILD SUCCESS`. Os **21 relatórios Surefire** confirmam **246 testes aprovados**, com zero falhas, erros ou ignorados. São 237 testes anteriores e nove novos testes MVC. `ApiContabilWebTest` passou em 9/9, `AutenticacaoWebTest` em 16/16 e `LimiteAutenticacaoTest` em 3/3. Foram conferidas 107 fontes principais e 22 fontes de teste. Cada classe é contemporânea ou posterior à fonte correspondente, e cada relatório é posterior à classe de teste. A execução usou PostgreSQL 18.4 em `lex_test`, com schema V15 e migrations V1–V15 preservadas. O registro `DataIntegrityViolationException` do teste MVC corresponde à falha de auditoria induzida para testar o rollback. O aviso `uk_empresa_cnpj` corresponde aos cenários de duplicidade esperados.
 
@@ -340,6 +343,16 @@ Os testes do 7A usam partidas de fixture para satisfazer o vínculo obrigatório
 - A próxima etapa é o **11B — Exportação PDF**. A meta interna permanece em 30/11/2026 e o prazo acadêmico passou a 02/12/2026. O Plano A continua em paralelo, e o Plano B segue condicionado à validação integral do backend.
 
 
+### Contratos e garantias do incremento 11B
+
+- O 11B está tecnicamente concluído e aprovado para commit na árvore de trabalho. O último checkpoint publicado é o 11A, `91d6a2eaf9562204a99a6df4939975248aae8274`. Os 58 contratos anteriores e o cancelamento auditado de rascunhos manuais foram preservados. O total é de 64 endpoints.
+- As seis exportações RA22–RA27 são Histórico integral dos lançamentos, Diário, Razão integral, Balancete, Balanço Patrimonial e DRE. O Razão por conta usa a mesma rota, com `contaId`. Os downloads exigem sessão ativa e titularidade e estão disponíveis para leitura histórica em empresas arquivadas. O retorno de sucesso é `200 application/pdf`, com anexo e `Cache-Control: no-store`. [Integração web](integracao-web.md#downloads-pdf-do-11b)
+- O Histórico abrange um exercício ou intervalo dentro dele, com consultas agrupadas em `REPEATABLE READ` e sem paginação. Inclui rascunhos persistidos identificados como não escriturados. Rascunhos excluídos ficam identificáveis pela auditoria. O Diário usa a escrituração efetiva. Livros e demonstrações reutilizam saldos, valores, totais e resultados dos serviços oficiais.
+- OpenPDF 3.0.6 e o módulo de fontes da mesma versão usam a opção MPL 2.0 do licenciamento duplo. A Liberation Sans usa SIL OFL 1.1. O logo oficial, idêntico à arte do repositório, fica no classpath. Os avisos estão em `META-INF/lex-third-party-notices.txt`. O classpath final exclui Brotli4j e os binários nativos correspondentes.
+- O PDF é composto em memória após a consulta, antes do envio. O consumo cresce com o volume. A fonte é incorporada, e caracteres fora da sua cobertura produzem `422`. A revisão conferiu a paginação e a legibilidade em páginas renderizadas das oito amostras fictícias em `target/amostras-pdf`. A última execução integral recriou essas amostras. A verificação de empacotamento pertence à execução anterior, pois o `clean test` posterior removeu o JAR.
+- A implementação funcional do backend está concluída. A próxima etapa é o **incremento 12 — Validação integral do backend**. O Plano A pode prosseguir em paralelo. O Plano B permanece condicionado à conclusão dessa validação.
+
+
 ## 4. Ambiente de execução
 
 | Perfil | JDBC | Role | Variáveis |
@@ -366,7 +379,7 @@ O modo padrão do script foi validado nas suítes de 68, 87, 92, 97, 105, 110, 1
 
 ## 5. Próxima etapa e contingência frontend — 29/11/2026
 
-O 11A está tecnicamente concluído na árvore de trabalho. O próximo incremento é o 11B, Exportação PDF.
+O 11B está tecnicamente concluído na árvore de trabalho. O próximo incremento é o 12, Validação integral do backend.
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
@@ -382,11 +395,11 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 - Modelar a baixa patrimonial por alienação conforme a necessidade dos fluxos operacionais.
 - Definir a regularização de contas inativas com saldos relevantes antes de encerrar ou transportar seus valores.
 - Implementar a auditoria geral dos fluxos. Os eventos do fechamento, da continuidade, das compras, das vendas e das aquisições patrimoniais já são registrados localmente.
-- Concluir a interface web, os PDFs, a implantação e o manual e executar a validação ponta a ponta.
+- Concluir a interface web, a implantação e o manual e executar a validação ponta a ponta.
 - A correção após estorno da abertura deve permanecer possível por meio de lançamentos contábeis apropriados e rastreáveis.
 - A continuidade patrimonial deve distinguir a abertura manual de migração da abertura automatizada de exercícios subsequentes, evitando duplicidade entre o transporte e os lançamentos de abertura.
 - P0: entregar link e manual. O enunciado confirma Diário, Razão, Balance (Balancete no planejamento), BP, DRE e os módulos de estoque, ativos e depreciação. Ver [requisitos-academicos.md](requisitos-academicos.md) para orientações de aula, PDFs e a ressalva do modelo de DRE.
-- A exportação em PDF deverá contemplar o Livro Razão integral, além da emissão individual por conta disponível no serviço atual.
+- A validação integral deve conferir os seis downloads PDF obrigatórios e os dois modos do Livro Razão.
 - O projeto adotará um modelo próprio de DRE, conforme a decisão já registrada. A implementação pode avançar enquanto permanece a ressalva acadêmica sobre a disponibilidade do modelo do professor e eventuais diferenças de formato. [Requisitos acadêmicos](requisitos-academicos.md).
 - P1: integrar o frontend às rotas autenticadas e à consulta de auditoria e ampliar a cobertura de isolamento nos próximos fluxos. Avaliar proteção adicional contra destino errado antes do contexto Spring.
 - P1: um contador legado defasado pode colidir com número já utilizado. A restrição de unicidade rejeita a confirmação e a transação reverte a alocação. A reconciliação de dados legados permanece pendente caso a divergência seja encontrada.
@@ -423,5 +436,7 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 - 28/11 — 10A publicado em `0e0fabe` e 10B em `8a90cfb`. O 10C foi validado com 237 testes e schema V15. O 10C foi publicado em `a9acb7a`.
 
 - 29/11 — 11A validado com 246 testes, cancelamento auditado de rascunhos manuais e 58 endpoints. Revisão definitiva apta para commit. Próximo incremento: 11B, Exportação PDF.
+
+- 29/11 — 11B revisado e apto para commit com 249 testes, 64 endpoints e seis exportações obrigatórias. Próximo incremento 12, Validação integral do backend.
 
 Fontes consultadas incluem o planejamento de 22/11, os registros de desenvolvimento fornecidos pelo desenvolvedor e os relatórios Surefire locais conferidos em 28 e 29/11.

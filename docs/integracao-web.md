@@ -1,13 +1,13 @@
 # LEX — Preparação da integração web
 
-Contratos consolidados após a validação do 11A em 29/11/2026. A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026.
+Contratos consolidados após a revisão definitiva do 11B em 29/11/2026. A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026.
 
 ## Estrutura atual
 
 | Área | Verificado no repositório e no terminal |
 | --- | --- |
 | Backend | Java 21 e Spring Boot 4.1.2 no `pom.xml`, com starters MVC, Thymeleaf, Validation, JPA e Flyway, driver PostgreSQL e Maven Wrapper. |
-| Camada web | 52 rotas contábeis em oito controllers e seis rotas de autenticação implementadas. Páginas e recursos estáticos permanecem na etapa de frontend. |
+| Camada web | 64 rotas implementadas. São 52 rotas contábeis JSON, seis de autenticação e seis de download PDF. Páginas e recursos estáticos permanecem na etapa de frontend. |
 | Identidade e empresa | Spring Security 7.1.2 autentica por e-mail e senha e mantém a sessão no servidor. Os serviços do 10A gerenciam empresas, calendário e consulta ao plano. A titularidade é validada no serviço pela identidade autenticada. |
 | Contabilidade | Serviços de plano, lançamentos, estorno, abertura, cinco relatórios e fechamento estão disponíveis. `ConsultaContabil` valida o contexto para consultas. Há records de abertura, relatórios e fechamento. A API converte os retornos de entidades em DTOs de saída. |
 | Auditoria | Os serviços do 10C consultam os eventos persistidos por empresa ou por usuário. Os endpoints HTTP entregam uma projeção selecionada dos eventos. |
@@ -15,7 +15,7 @@ Contratos consolidados após a validação do 11A em 29/11/2026. A meta interna 
 | Ferramentas | Java 21.0.10, Node 24.22.1 e npm 11.19.1 acessíveis, com Node e npm fornecidos pelo ambiente da IDE. Clientes Docker e Compose encontrados. Não foi verificada a disponibilidade do daemon nem de um ambiente externo. |
 | Implantação | Nenhum Dockerfile, Compose, pipeline ou manifesto de hospedagem versionado foi encontrado. O JAR executável do Spring Boot e o PostgreSQL são a base reaproveitável. |
 
-A suíte integral do 11A aprovou 246 testes em PostgreSQL 18.4, com schema V15. O checkpoint publicado do 10C é `a9acb7a05b48c9cff2a4eb9714bb943451734b3c`. O 11A está apto para commit. O próximo incremento é o 11B, Exportação PDF. [Andamento](andamento.md).
+A suíte integral do 11B aprovou 249 testes em PostgreSQL 18.4, com schema V15. O checkpoint publicado do 11A é `91d6a2e`. O 11B está apto para commit, e a próxima etapa é a validação integral do backend. [Andamento](andamento.md).
 
 ## Arquitetura preferencial do Plano B
 
@@ -33,7 +33,7 @@ O colaborador pode desenvolver o Plano A em paralelo ao backend. O Plano B é a 
 
 ## Contratos HTTP implementados
 
-Os 58 endpoints usam o prefixo `/api/v1`. Na matriz, `E` representa `/empresas/{empresaId}`, `X` representa `E/exercicios/{exercicioId}`, `L` representa `E/lancamentos/{lancamentoId}`, `S` representa `E/estoque` e `B` representa `E/patrimonio`. Os parâmetros no caminho são UUIDs. Os campos marcados com `?` são opcionais. Em GET, os filtros são parâmetros de consulta. Nos demais métodos, os campos indicados formam um corpo `application/json`. O símbolo — indica que a operação dispensa corpo ou parâmetros adicionais.
+Os 58 endpoints do 11A usam o prefixo `/api/v1`. Na matriz, `E` representa `/empresas/{empresaId}`, `X` representa `E/exercicios/{exercicioId}`, `L` representa `E/lancamentos/{lancamentoId}`, `S` representa `E/estoque` e `B` representa `E/patrimonio`. Os parâmetros no caminho são UUIDs. Os campos marcados com `?` são opcionais. Em GET, os filtros são parâmetros de consulta. Nos demais métodos, os campos indicados formam um corpo `application/json`. O símbolo — indica que a operação dispensa corpo ou parâmetros adicionais.
 
 | Método e caminho | Entrada | Resposta de sucesso |
 | --- | --- | --- |
@@ -138,11 +138,65 @@ A API contábil retorna `application/problem+json` com `status`, `title`, `code`
 
 O evento `CANCELAR_RASCUNHO_MANUAL` pode ser recuperado por `acao` e pelo `entidadeId` original em `GET E/auditoria`. O evento identifica empresa, responsável e instante. Em `anteriores.campos`, expõe `exercicioId`, `periodoId`, `dataContabil` e `quantidadePartidas`. A auditoria persistida guarda IDs, contas, tipos e valores das partidas removidas. A resposta pública omite os detalhes individuais. Históricos livres ficam fora desse registro.
 
-### Rotas dispensadas e próximo incremento
+### Rotas dispensadas e limitações
 
 - O provisionamento separado do plano é dispensável no fluxo normal. A criação da empresa provisiona o plano e `GET E/plano-contas` o recupera.
 - A consulta independente de continuidade anual é dispensável. Para restaurar a navegação após recarregar, localize o sucessor pelo `exercicioOrigemId` e consulte as ações `ENCERRAR_EXERCICIO` e `TRANSPORTAR_SALDOS` na auditoria. Os eventos preservam os vínculos e, quando existir, o `lancamentoId` correspondente.
-- Listagens operacionais em listas, custo preexistente das consultas patrimoniais, representação de inteiros longos em JavaScript e diagnóstico limitado de erros inesperados permanecem como limitações. As exportações PDF são o próximo incremento, 11B.
+- Listagens operacionais em listas, custo preexistente das consultas patrimoniais, representação de inteiros longos em JavaScript e diagnóstico limitado de erros inesperados permanecem como limitações.
+
+
+### Downloads PDF do 11B
+
+Use `GET` nos caminhos abaixo com a sessão da API. `X` é `/api/v1/empresas/{empresaId}/exercicios/{exercicioId}`. A resposta de sucesso é `200 application/pdf`, com `Content-Disposition: attachment` e `Cache-Control: no-store`. Os nomes de arquivo têm o padrão `lex-{relatorio}-{exercicioId}.pdf`. Os identificadores de relatório são `historico`, `diario`, `razao-integral`, `razao-{contaId}`, `balancete`, `bp` e `dre`. Em caso de falha, a API mantém o formato de erro dos endpoints contábeis. O PDF é composto por inteiro antes do envio.
+
+| Documento | Caminho | Parâmetros |
+| --- | --- | --- |
+| Histórico integral | `X/relatorios/historico/pdf` | `inicio?`, `fim?` |
+| Livro Diário | `X/relatorios/diario/pdf` | `inicio`, `fim` |
+| Livro Razão | `X/relatorios/razao/pdf` | `inicio`, `fim`, `contaId?` |
+| Balancete de verificação | `X/relatorios/balancete/pdf` | `inicio`, `fim` |
+| Balanço Patrimonial | `X/relatorios/bp/pdf` | `dataBase` |
+| DRE | `X/relatorios/dre/pdf` | `inicio`, `fim` |
+
+As datas usam `AAAA-MM-DD`. No Histórico, omitir um limite usa a data correspondente do exercício. O PDF cobre um único exercício e inclui **todos os lançamentos persistidos no recorte**, inclusive rascunhos, originais estornados, estornos e lançamentos técnicos. Rascunhos aparecem identificados como não escriturados. Rascunhos excluídos ficam representados apenas por seus eventos consultáveis de auditoria. Para localizar cancelamentos, filtre a auditoria por `CANCELAR_RASCUNHO_MANUAL` e compare `exercicioId` e `dataContabil` dos detalhes autorizados com o recorte pretendido. O intervalo da auditoria filtra pelo instante do evento.
+
+O Diário conserva a escrituração efetiva. O Razão usa o mecanismo integral quando `contaId` é omitido e a emissão por conta quando o parâmetro é fornecido. Os relatórios usam os valores dos serviços contábeis e podem ser baixados pelo titular de empresa arquivada. As consultas fecham a transação de leitura antes da composição do documento.
+
+A composição mantém os DTOs do recorte e o PDF completo em memória. Relatórios grandes consomem memória proporcional ao volume, sem limite de registros ou truncamento aplicado pelo endpoint. A fonte incorporada Liberation Sans cobre a acentuação em português. Se o texto contiver um caractere fora da cobertura da fonte, a emissão retorna `422` e conserva os dados originais. O logo usa a imagem oficial incluída no JAR. Os avisos do OpenPDF e da fonte estão em `META-INF/lex-third-party-notices.txt`.
+
+
+#### Exemplo de download na mesma origem
+
+Com a sessão já autenticada, prepare as datas no formato da API. Quando `contaId` estiver definido, o mesmo caminho baixa o Razão da conta. O nome de arquivo vem do cabeçalho do servidor.
+
+```javascript
+async function baixarRazao(empresaId, exercicioId, inicio, fim, contaId) {
+  const consulta = new URLSearchParams({ inicio, fim });
+  if (contaId) consulta.set("contaId", contaId);
+  const base = "/api/v1/empresas/" + encodeURIComponent(empresaId)
+    + "/exercicios/" + encodeURIComponent(exercicioId);
+  const resposta = await fetch(base + "/relatorios/razao/pdf?" + consulta, {
+    credentials: "same-origin",
+    headers: { Accept: "application/pdf" }
+  });
+
+  if (!resposta.ok) {
+    const problema = await resposta.json().catch(() => null);
+    throw new Error(problema?.detail ?? ("Falha no download (" + resposta.status + ")"));
+  }
+
+  const anexo = resposta.headers.get("Content-Disposition") ?? "";
+  const nome = anexo.match(/filename="([^"]+)"/i)?.[1] ?? "lex-razao.pdf";
+  const arquivo = URL.createObjectURL(await resposta.blob());
+  const link = document.createElement("a");
+  link.href = arquivo;
+  link.download = nome;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(arquivo), 1000);
+}
+```
 
 
 ## Autenticação, sessão e autorização

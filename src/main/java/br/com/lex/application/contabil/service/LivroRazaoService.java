@@ -1,6 +1,8 @@
 package br.com.lex.application.contabil.service;
 
+import br.com.lex.application.contabil.dto.LivroDiario;
 import br.com.lex.application.contabil.dto.LivroRazao;
+import br.com.lex.application.contabil.dto.LivroRazaoIdentificado;
 import br.com.lex.application.contabil.dto.LivroRazaoIntegral;
 import br.com.lex.domain.contabil.ApuracaoSaldos;
 import br.com.lex.domain.contabil.enums.TipoConta;
@@ -31,6 +33,18 @@ public class LivroRazaoService {
     private final ConsultaContabil consulta;
     private final ContaContabilRepository contas;
     private final PartidaContabilRepository partidas;
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public LivroRazaoIdentificado emitirIdentificado(UUID empresaId, UUID usuarioId, UUID exercicioId,
+                                                    LocalDate inicio, LocalDate fim, UUID contaId) {
+        var livros = contaId == null ? emitirIntegral(empresaId, usuarioId, exercicioId, inicio, fim).contas()
+                : List.of(emitir(empresaId, usuarioId, exercicioId, contaId, inicio, fim));
+        var empresa = consulta.empresaDoUsuario(empresaId, usuarioId);
+        var exercicio = consulta.exercicioDaEmpresa(empresaId, exercicioId);
+        return new LivroRazaoIdentificado(new LivroDiario.Empresa(empresaId, empresa.getRazaoSocial(), empresa.getCnpj()),
+                new LivroDiario.Exercicio(exercicioId, exercicio.getAno(), exercicio.getDataInicio(), exercicio.getDataFim()),
+                inicio, fim, livros, contaId == null);
+    }
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public LivroRazao emitir(UUID empresaId, UUID usuarioId, UUID exercicioId, UUID contaId,
