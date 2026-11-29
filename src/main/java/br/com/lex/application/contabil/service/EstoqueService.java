@@ -3,8 +3,8 @@ package br.com.lex.application.contabil.service;
 import br.com.lex.application.contabil.dto.AberturaContabil.SaldoPorConta;
 import br.com.lex.application.contabil.dto.OperacaoEstoque;
 import br.com.lex.application.contabil.dto.OperacaoEstoqueConfirmada;
-import br.com.lex.application.contabil.dto.SaldoInicialEstoque;
 import br.com.lex.application.contabil.dto.ReversaoOperacional;
+import br.com.lex.application.contabil.dto.SaldoInicialEstoque;
 import br.com.lex.domain.contabil.entity.Empresa;
 import br.com.lex.domain.contabil.entity.ExercicioContabil;
 import br.com.lex.domain.contabil.entity.LancamentoContabil;
@@ -14,13 +14,16 @@ import br.com.lex.domain.contabil.entity.ProdutoEstoque;
 import br.com.lex.domain.contabil.entity.Usuario;
 import br.com.lex.domain.contabil.enums.OrigemLancamento;
 import br.com.lex.domain.contabil.enums.TipoPartida;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import br.com.lex.domain.contabil.repository.ContaContabilRepository;
-import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository;
 import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository.Alocacao;
 import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository.Lote;
 import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository.Movimento;
 import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository.Saldo;
 import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository.Tipo;
+import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository;
 import br.com.lex.domain.contabil.repository.ProdutoEstoqueRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
@@ -103,14 +106,14 @@ public class EstoqueService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<Movimento> importarSaldoInicial(SaldoInicialEstoque saldo) {
         if (saldo == null || saldo.lotes().isEmpty() || saldo.lotes().stream().anyMatch(lote -> lote.produtoId() == null)) {
-            throw new IllegalArgumentException("Informe ao menos um lote com produto para a importação.");
+            throw new RegraViolada("Informe ao menos um lote com produto para a importação.");
         }
         validarIsolamento();
         UUID empresaId = saldo.empresaId();
         LancamentoContabil abertura = contabilidade.bloquearAberturaParaImportacao(
                 empresaId, saldo.usuarioId(), saldo.aberturaId(), LockModeType.PESSIMISTIC_READ);
         if (movimentos.existeVinculado(empresaId, abertura.getId())) {
-            throw new IllegalStateException("A abertura já possui lotes iniciais importados.");
+            throw new Conflito("A abertura já possui lotes iniciais importados.");
         }
         UUID mercadorias = resolverConta(empresaId, MERCADORIAS);
         BigDecimal saldoContabil = contabilidade.saldosDaAbertura(abertura).getOrDefault(mercadorias, BigDecimal.ZERO);
@@ -123,13 +126,13 @@ public class EstoqueService {
         BigDecimal total = lotes.stream().map(lote -> lote.movimento().valorTotal())
                 .reduce(BigDecimal.ZERO, BigDecimal::add);
         if (total.compareTo(saldoContabil) != 0) {
-            throw new IllegalArgumentException("O custo total dos lotes deve corresponder ao débito de Mercadorias na abertura.");
+            throw new RegraViolada("O custo total dos lotes deve corresponder ao débito de Mercadorias na abertura.");
         }
 
         for (UUID produtoId : saldo.lotes().stream().map(SaldoInicialEstoque.Lote::produtoId).distinct().sorted().toList()) {
             validarProdutoAtivo(bloquearProduto(empresaId, produtoId));
             if (movimentos.ultimaData(empresaId, produtoId) != null) {
-                throw new IllegalStateException("Importe o saldo inicial antes da primeira movimentação de cada produto.");
+                throw new Conflito("Importe o saldo inicial antes da primeira movimentação de cada produto.");
             }
         }
 
@@ -182,7 +185,7 @@ public class EstoqueService {
         validarIsolamento();
         contabilidade.validarAcessoOperacional(empresaId, usuarioId);
         Movimento movimento = movimentos.buscar(empresaId, movimentoId)
-                .orElseThrow(() -> new IllegalArgumentException("Movimento não encontrado na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Movimento não encontrado na empresa."));
         var estorno = contabilidade.prepararEstornoOperacional(empresaId, usuarioId, movimento.lancamentoId(),
                 OrigemLancamento.ESTOQUE, periodoDestinoId, data);
         bloquearProduto(empresaId, movimento.produtoId());
@@ -190,10 +193,10 @@ public class EstoqueService {
             throw new IllegalStateException("O lançamento original está vinculado a mais de uma movimentação.");
         }
         if (movimentos.ultimoMovimentoEfetivo(empresaId, movimento.produtoId()).filter(movimentoId::equals).isEmpty()) {
-            throw new IllegalStateException("Somente a última movimentação efetiva do produto pode ser estornada.");
+            throw new Conflito("Somente a última movimentação efetiva do produto pode ser estornada.");
         }
         if (data.isBefore(movimentos.ultimaData(empresaId, movimento.produtoId()))) {
-            throw new IllegalStateException("A reversão não pode anteceder o último evento de estoque do produto.");
+            throw new Conflito("A reversão não pode anteceder o último evento de estoque do produto.");
         }
         if (movimento.tipo() == Tipo.ENTRADA) {
             movimentos.neutralizarLote(movimento);
@@ -221,7 +224,7 @@ public class EstoqueService {
 
     private Contexto contexto(OperacaoEstoque operacao) {
         if (operacao == null) {
-            throw new IllegalArgumentException("Informe os dados da operação de estoque.");
+            throw new RegraViolada("Informe os dados da operação de estoque.");
         }
         return new Contexto(operacao.empresaId(), operacao.usuarioId(), operacao.exercicioId(),
                 operacao.periodoId(), operacao.produtoId(), operacao.data());
@@ -237,7 +240,7 @@ public class EstoqueService {
         if (conta == null || referencias.stream()
                 .map(referencia -> contas.buscarContaDoModeloPadrao(operacao.empresaId(), referencia))
                 .noneMatch(id -> id.filter(conta::equals).isPresent())) {
-            throw new IllegalArgumentException("Conta de contrapartida incompatível com a operação de estoque.");
+            throw new RegraViolada("Conta de contrapartida incompatível com a operação de estoque.");
         }
         return conta;
     }
@@ -284,7 +287,7 @@ public class EstoqueService {
         BigDecimal custo = positivo(custoUnitario, 19, 8, "Custo unitário");
         BigDecimal total = unidades.multiply(custo).setScale(2, RoundingMode.HALF_UP);
         if (total.signum() == 0) {
-            throw new IllegalArgumentException("O custo total de uma entrada deve atingir pelo menos um centavo.");
+            throw new RegraViolada("O custo total de uma entrada deve atingir pelo menos um centavo.");
         }
 
         return new Entrada(novoMovimento(contexto, Tipo.ENTRADA, unidades, total), custo);
@@ -316,7 +319,7 @@ public class EstoqueService {
             pendente = pendente.subtract(retirar);
         }
         if (pendente.signum() > 0) {
-            throw new IllegalStateException("Estoque insuficiente para a saída.");
+            throw new Conflito("Estoque insuficiente para a saída.");
         }
 
         Movimento saida = novoMovimento(contexto, Tipo.SAIDA, unidades, total);
@@ -343,7 +346,7 @@ public class EstoqueService {
         contabilidade.validarIntegralizacaoEstoque(contexto.empresaId(), contexto.data());
         LocalDate ultimaData = movimentos.ultimaData(contexto.empresaId(), produto.getId());
         if (ultimaData != null && contexto.data().isBefore(ultimaData)) {
-            throw new IllegalStateException("A data não pode anteceder a última movimentação do produto.");
+            throw new Conflito("A data não pode anteceder a última movimentação do produto.");
         }
     }
 
@@ -355,7 +358,7 @@ public class EstoqueService {
 
     private void validarProdutoAtivo(ProdutoEstoque produto) {
         if (!produto.isAtivo()) {
-            throw new IllegalStateException("O produto deve estar ativo para movimentação.");
+            throw new Conflito("O produto deve estar ativo para movimentação.");
         }
     }
 
@@ -376,7 +379,7 @@ public class EstoqueService {
 
     private ProdutoEstoque buscarProduto(UUID empresaId, UUID produtoId) {
         return produtos.findByIdAndEmpresaId(produtoId, empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Produto não encontrado na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Produto não encontrado na empresa."));
     }
 
     private ProdutoEstoque bloquearProduto(UUID empresaId, UUID produtoId) {
@@ -395,23 +398,23 @@ public class EstoqueService {
         if (normalizar) {
             texto = texto.toUpperCase(Locale.ROOT);
         }
-        if (texto.isEmpty() || texto.length() > limite) {
-            throw new IllegalArgumentException(campo + " deve ter entre 1 e " + limite + " caracteres.");
+        if (texto.isEmpty() || texto.indexOf(0) >= 0 || texto.length() > limite) {
+            throw new RegraViolada(campo + " deve ter entre 1 e " + limite + " caracteres.");
         }
         return texto;
     }
 
     private BigDecimal positivo(BigDecimal valor, int precisao, int escala, String campo) {
         if (valor == null || valor.signum() <= 0) {
-            throw new IllegalArgumentException(campo + " deve ser positivo.");
+            throw new RegraViolada(campo + " deve ser positivo.");
         }
         if ((long) valor.precision() - valor.scale() > precisao - escala) {
-            throw new IllegalArgumentException(campo + " excede a precisão permitida.");
+            throw new RegraViolada(campo + " excede a precisão permitida.");
         }
         try {
             return valor.setScale(escala, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException e) {
-            throw new IllegalArgumentException(campo + " excede a escala permitida.", e);
+            throw new RegraViolada(campo + " excede a escala permitida.", e);
         }
     }
 

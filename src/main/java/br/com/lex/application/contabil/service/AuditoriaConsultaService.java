@@ -1,17 +1,19 @@
 package br.com.lex.application.contabil.service;
 
-import br.com.lex.application.contabil.dto.EventoAuditoria;
 import br.com.lex.application.contabil.dto.EventoAuditoria.Detalhes;
 import br.com.lex.application.contabil.dto.EventoAuditoria.Filtro;
 import br.com.lex.application.contabil.dto.EventoAuditoria.Pagina;
+import br.com.lex.application.contabil.dto.EventoAuditoria;
+import br.com.lex.domain.contabil.ErroContabil.ParametrosInvalidos;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import lombok.RequiredArgsConstructor;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 import tools.jackson.databind.DeserializationFeature;
-import tools.jackson.databind.JsonNode;
 import tools.jackson.databind.json.JsonMapper;
+import tools.jackson.databind.JsonNode;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
@@ -30,9 +32,9 @@ public class AuditoriaConsultaService {
 
     private static final Set<String> NUMEROS = Set.of("ano", "mes", "modeloVersao", "numeroContabil",
             "quantidade", "valorComercial", "custoEstoque", "valor", "custoHistorico", "valorResidual",
-            "depreciacaoImportada", "vidaUtilMeses", "mesesConsumidos");
+            "depreciacaoImportada", "vidaUtilMeses", "mesesConsumidos", "quantidadePartidas");
     private static final Set<String> REFERENCIAS = Set.of("id", "empresaId", "exercicioId", "exercicioOrigemId",
-            "exercicioDestinoId", "lancamentoId", "lancamentoOriginalId", "lancamentoEstornoId", "aberturaId",
+            "exercicioDestinoId", "periodoId", "lancamentoId", "lancamentoOriginalId", "lancamentoEstornoId", "aberturaId",
             "ativoId", "produtoId", "contaPatrimonialId", "contaRedutoraId", "contaDespesaId", "arquivadaPor");
     private static final Set<String> DATAS = Set.of("inicio", "fim", "data", "dataContabil", "dataAquisicao",
             "dataDisponibilidade", "marcoLex", "competencia", "arquivadaEm");
@@ -71,7 +73,7 @@ public class AuditoriaConsultaService {
         int numero = pagina == null ? 0 : pagina;
         int limite = tamanho == null ? 50 : tamanho;
         if (numero < 0 || limite < 1 || limite > 100) {
-            throw new IllegalArgumentException("Informe página a partir de zero e tamanho entre 1 e 100.");
+            throw new ParametrosInvalidos("Informe página a partir de zero e tamanho entre 1 e 100.");
         }
         var sql = new StringBuilder("""
                 select a.id, a.ocorrido_em, a.acao, a.usuario_id, a.empresa_id, a.entidade, a.entidade_id,
@@ -81,7 +83,7 @@ public class AuditoriaConsultaService {
                 """).append(escopo);
         if (filtro != null) {
             if (filtro.inicio() != null && filtro.fim() != null && filtro.inicio().isAfter(filtro.fim())) {
-                throw new IllegalArgumentException("Intervalo de auditoria inválido.");
+                throw new RegraViolada("Intervalo de auditoria inválido.");
             }
             adicionar(sql, parametros, "a.ocorrido_em >= ?", filtro.inicio());
             adicionar(sql, parametros, "a.ocorrido_em <= ?", filtro.fim());
@@ -116,7 +118,7 @@ public class AuditoriaConsultaService {
         }
         String texto = valor.strip();
         if (texto.isEmpty() || texto.length() > maximo || texto.indexOf(0) >= 0) {
-            throw new IllegalArgumentException("Filtro textual de auditoria inválido.");
+            throw new ParametrosInvalidos("Filtro textual de auditoria inválido.");
         }
         return texto;
     }

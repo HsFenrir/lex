@@ -3,6 +3,9 @@ package br.com.lex.application.contabil.service;
 import br.com.lex.domain.contabil.entity.Empresa;
 import br.com.lex.domain.contabil.entity.ExercicioContabil;
 import br.com.lex.domain.contabil.entity.Usuario;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import br.com.lex.domain.contabil.repository.EmpresaRepository;
 import br.com.lex.domain.contabil.repository.ExercicioContabilRepository;
 import br.com.lex.domain.contabil.repository.UsuarioRepository;
@@ -34,7 +37,7 @@ class ConsultaContabil {
     private Contexto validarContexto(UUID empresaId, UUID usuarioId, UUID exercicioId, LocalDate inicio,
                                      LocalDate fim, boolean aceitarArquivada) {
         if (empresaId == null || usuarioId == null || exercicioId == null || inicio == null || fim == null) {
-            throw new IllegalArgumentException("Empresa, usuário, exercício e datas devem ser informados.");
+            throw new RegraViolada("Empresa, usuário, exercício e datas devem ser informados.");
         }
 
         usuarioAtivo(usuarioId);
@@ -44,19 +47,22 @@ class ConsultaContabil {
         }
 
         ExercicioContabil exercicio = exercicioDaEmpresa(empresaId, exercicioId);
-        if (inicio.isAfter(fim) || inicio.isBefore(exercicio.getDataInicio()) || fim.isAfter(exercicio.getDataFim())) {
-            throw new IllegalArgumentException("O intervalo deve estar contido nas datas do exercício.");
-        }
-
+        validarIntervalo(exercicio, inicio, fim);
         return new Contexto(empresa, exercicio);
+    }
+
+    static void validarIntervalo(ExercicioContabil exercicio, LocalDate inicio, LocalDate fim) {
+        if (inicio.isAfter(fim) || inicio.isBefore(exercicio.getDataInicio()) || fim.isAfter(exercicio.getDataFim())) {
+            throw new RegraViolada("O intervalo deve estar contido nas datas do exercício.");
+        }
     }
 
     Usuario usuarioAtivo(UUID usuarioId) {
         if (usuarioId == null) {
-            throw new IllegalArgumentException("Usuário deve ser informado.");
+            throw new RegraViolada("Usuário deve ser informado.");
         }
         Usuario usuario = usuarios.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RegraViolada("Usuário não encontrado."));
         validarUsuarioAtivo(usuario);
         return usuario;
     }
@@ -69,10 +75,10 @@ class ConsultaContabil {
 
     Empresa empresaDoUsuario(UUID empresaId, UUID usuarioId) {
         if (empresaId == null) {
-            throw new IllegalArgumentException("Empresa deve ser informada.");
+            throw new RegraViolada("Empresa deve ser informada.");
         }
         return empresas.findByIdAndUsuarioId(empresaId, usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException("Empresa não encontrada ou não pertence ao usuário."));
+                .orElseThrow(() -> new RecursoIndisponivel("Empresa não encontrada ou não pertence ao usuário."));
     }
 
     Empresa bloquearEmpresa(UUID empresaId, UUID usuarioId, LockModeType bloqueio) {
@@ -82,23 +88,23 @@ class ConsultaContabil {
         em.refresh(usuario, LockModeType.PESSIMISTIC_READ);
         validarUsuarioAtivo(usuario);
         if (!usuarioId.equals(empresa.getUsuario().getId())) {
-            throw new IllegalStateException("A titularidade da empresa foi alterada.");
+            throw new RecursoIndisponivel("A titularidade da empresa foi alterada.");
         }
         return empresa;
     }
 
     void validarEmpresaAtiva(Empresa empresa) {
         if (!empresa.isAtiva() || empresa.getArquivadaEm() != null) {
-            throw new IllegalStateException("A empresa deve estar ativa e não arquivada.");
+            throw new Conflito("A empresa deve estar ativa e não arquivada.");
         }
     }
 
     ExercicioContabil exercicioDaEmpresa(UUID empresaId, UUID exercicioId) {
         if (exercicioId == null) {
-            throw new IllegalArgumentException("Exercício deve ser informado.");
+            throw new RegraViolada("Exercício deve ser informado.");
         }
         return exercicios.findByIdAndEmpresaId(exercicioId, empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Exercício não encontrado para a empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Exercício não encontrado para a empresa."));
     }
 
     record Contexto(Empresa empresa, ExercicioContabil exercicio) {

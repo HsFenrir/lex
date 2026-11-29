@@ -1,10 +1,10 @@
 # LEX — Andamento e passagem de contexto
 
-Atualização em 28/11/2026, após a validação do incremento 10C. Apresentação em 30/11/2026.
+Atualização em 29/11/2026, após a validação do incremento 11A. Meta interna em 30/11/2026 e prazo acadêmico em 02/12/2026.
 
 ## 1. Base verificada
 
-- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1`, o 10A em `0e0fabe` e o 10B em `8a90cfb`. Na revisão final do 10C, `HEAD` e a referência local `origin/main` apontavam para `8a90cfb`. O 10C está apto para commit na árvore de trabalho. A publicação depende de commit e push.
+- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1`, o 10A em `0e0fabe` e o 10B em `8a90cfb`. O 10C foi publicado em `a9acb7a05b48c9cff2a4eb9714bb943451734b3c`. As referências locais `HEAD`, `main`, `origin/main` e `origin/HEAD` coincidem nesse checkpoint. O 11A está apto para commit na árvore de trabalho.
 - O 6E foi concluído e publicado em `d2ca25a`, com a estratégia de contingência frontend e os atributos para arquivos binários. O 7A foi concluído e publicado em `23ed409`, com a estrutura de estoque PEPS e a V8. Na revisão do 7B, `HEAD` e a referência local `origin/main` apontavam para `23ed409`. O 7B foi concluído e validado na árvore de trabalho.
 - O 7B foi publicado em `a98a22e`, checkpoint de `HEAD` e da referência local `origin/main` na revisão do 8A. O 8A foi concluído e validado na árvore de trabalho, com aquisição patrimonial integrada e schema V9.
 - O 8A foi publicado em `b7684c4` (`feat: implement asset management and acquisition accounting`), checkpoint da revisão do 8B.
@@ -15,6 +15,9 @@ Atualização em 28/11/2026, após a validação do incremento 10C. Apresentaç�
 - No incremento 6, foram compiladas 50 fontes principais e 15 fontes de teste. Flyway V1–V7 validado, schema `public` na V7 e Hibernate em `ddl-auto: validate`.
 
 ## 2. Evidência de regressão
+
+A execução integral do 11A, feita pelo desenvolvedor, terminou em 29/11/2026 às 00:57:15 (UTC−03:00), em 07:42 min, com `BUILD SUCCESS`. Os **21 relatórios Surefire** confirmam **246 testes aprovados**, com zero falhas, erros ou ignorados. São 237 testes anteriores e nove novos testes MVC. `ApiContabilWebTest` passou em 9/9, `AutenticacaoWebTest` em 16/16 e `LimiteAutenticacaoTest` em 3/3. Foram conferidas 107 fontes principais e 22 fontes de teste. Cada classe é contemporânea ou posterior à fonte correspondente, e cada relatório é posterior à classe de teste. A execução usou PostgreSQL 18.4 em `lex_test`, com schema V15 e migrations V1–V15 preservadas. O registro `DataIntegrityViolationException` do teste MVC corresponde à falha de auditoria induzida para testar o rollback. O aviso `uk_empresa_cnpj` corresponde aos cenários de duplicidade esperados.
+
 
 No 10C, a execução integral do desenvolvedor terminou em 28/11/2026 às 22:35:20 (UTC−03:00), em 05:16 min, com `BUILD SUCCESS`. Os 20 relatórios Surefire confirmam **237 testes aprovados, zero falhas, erros ou ignorados**, com os 231 anteriores e seis novos. `GerenciamentoContabilServiceTest` passou em 10 casos, `LivroRazaoServiceTest` em seis e `FechamentoContabilServiceTest` em 20. As 89 fontes principais e 21 fontes de teste precedem as classes compiladas de 22:30:12 a 22:30:22. Os relatórios foram gravados de 22:30:57 a 22:35:20. A execução usou PostgreSQL 18.4 no banco `lex_test` e schema V15.
 
@@ -327,6 +330,16 @@ Os testes do 7A usam partidas de fixture para satisfazer o vínculo obrigatório
 - A inclusão e a remoção de partidas bloqueiam primeiro o lançamento e depois revalidam empresa e usuário sob bloqueio. No catálogo de estoque, empresa e usuário são bloqueados antes de alterar o produto. Os testes de disputa confirmaram a rejeição da inclusão de partida e da alteração de produto quando o arquivamento prevalece, e a conclusão da remoção e do cadastro quando a escrita precede o arquivamento.
 - V1–V15 coincidem com `8a90cfb`. Os serviços estão disponíveis para a futura camada HTTP. [Contratos para a integração](integracao-web.md).
 
+### Contratos e garantias do incremento 11A
+
+- O 11A está tecnicamente concluído e apto para commit na árvore de trabalho, sobre o checkpoint publicado do 10C `a9acb7a05b48c9cff2a4eb9714bb943451734b3c`. A API tem 52 endpoints contábeis em oito controllers e seis de autenticação. A matriz de 58 endpoints, os corpos compostos, o formato de resposta, a autorização e as limitações estão na integração web. [Integração web](integracao-web.md).
+- A API usa sessão, CSRF nas escritas e autorização explícita por método e caminho. Os controllers usam `IdentidadeAutenticada.atual()` e delegam a titularidade e as regras ao serviço. Os complementos incluem consulta paginada de lançamentos com detalhe de partidas, paginação de empresas e exercícios, edição empresarial parcial transacional e respostas de erro tipadas. Empresas arquivadas conservam as consultas históricas autorizadas.
+- A revisão inicial identificou que um rascunho manual abandonado impedia o fechamento. A correção expõe `DELETE /api/v1/empresas/{empresaId}/lancamentos/{lancamentoId}`. Só cancela rascunho manual sem numeração nem confirmação, em empresa ativa do titular. A operação bloqueia o lançamento, a empresa e o usuário nessa ordem. Exclui partidas e cabeçalho e grava a ação `CANCELAR_RASCUNHO_MANUAL` na mesma transação. A falha da auditoria reverte a exclusão. O fluxo próprio de estorno foi preservado.
+- A auditoria conserva a referência original e o contexto do cancelamento. A consulta pública expõe a quantidade de partidas, exercício, competência e data contábil. O registro persistido conserva IDs, contas, tipos e valores das partidas. Históricos livres não são copiados, e detalhes individuais não são retornados pela consulta pública.
+- Os quatro testes da correção verificam liberação do fechamento da mesma competência, saldo e numeração, auditoria, CSRF, titularidade, rejeição de lançamentos confirmados, preservação do cancelamento de estorno, rollback e concorrência com a confirmação. A comparação dos cenários concorrentes admite um vencedor em cada execução.
+- A próxima etapa é o **11B — Exportação PDF**. A meta interna permanece em 30/11/2026 e o prazo acadêmico passou a 02/12/2026. O Plano A continua em paralelo, e o Plano B segue condicionado à validação integral do backend.
+
+
 ## 4. Ambiente de execução
 
 | Perfil | JDBC | Role | Variáveis |
@@ -351,9 +364,9 @@ O script verifica variáveis e arquivos locais que podem sobrescrever a execuç�
 
 O modo padrão do script foi validado nas suítes de 68, 87, 92, 97, 105, 110, 116, 121, 133, 141, 148, 154 e 166 testes. Para JUnit no IntelliJ, use `TEST_DB_*` nas configurações locais All in lex e LexApplicationTests. A atualização dessas configurações ainda não foi confirmada. Uma IDE já aberta não herda variáveis de um novo terminal.
 
-## 5. Próxima etapa e contingência frontend — 28/11/2026
+## 5. Próxima etapa e contingência frontend — 29/11/2026
 
-O 10C está tecnicamente concluído na árvore de trabalho. O próximo incremento é o 11A, API HTTP.
+O 11A está tecnicamente concluído na árvore de trabalho. O próximo incremento é o 11B, Exportação PDF.
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
@@ -367,16 +380,15 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 
 - Regularizar calendários históricos com lacunas e saldos iniciais legados fora das condições atuais de importação. [Decisões e cronograma](decisoes-e-cronograma.md).
 - Modelar a baixa patrimonial por alienação conforme a necessidade dos fluxos operacionais.
-- Implementar uma operação autorizada, transacional e auditável para cancelar ou excluir rascunhos manuais.
 - Definir a regularização de contas inativas com saldos relevantes antes de encerrar ou transportar seus valores.
 - Implementar a auditoria geral dos fluxos. Os eventos do fechamento, da continuidade, das compras, das vendas e das aquisições patrimoniais já são registrados localmente.
-- Concluir os endpoints contábeis, a interface web, os PDFs, a implantação e o manual e executar a validação ponta a ponta.
+- Concluir a interface web, os PDFs, a implantação e o manual e executar a validação ponta a ponta.
 - A correção após estorno da abertura deve permanecer possível por meio de lançamentos contábeis apropriados e rastreáveis.
 - A continuidade patrimonial deve distinguir a abertura manual de migração da abertura automatizada de exercícios subsequentes, evitando duplicidade entre o transporte e os lançamentos de abertura.
 - P0: entregar link e manual. O enunciado confirma Diário, Razão, Balance (Balancete no planejamento), BP, DRE e os módulos de estoque, ativos e depreciação. Ver [requisitos-academicos.md](requisitos-academicos.md) para orientações de aula, PDFs e a ressalva do modelo de DRE.
 - A exportação em PDF deverá contemplar o Livro Razão integral, além da emissão individual por conta disponível no serviço atual.
 - O projeto adotará um modelo próprio de DRE, conforme a decisão já registrada. A implementação pode avançar enquanto permanece a ressalva acadêmica sobre a disponibilidade do modelo do professor e eventuais diferenças de formato. [Requisitos acadêmicos](requisitos-academicos.md).
-- P1: integrar o frontend às rotas autenticadas, disponibilizar a consulta de auditoria e ampliar a cobertura de isolamento nos próximos fluxos. Avaliar proteção adicional contra destino errado antes do contexto Spring.
+- P1: integrar o frontend às rotas autenticadas e à consulta de auditoria e ampliar a cobertura de isolamento nos próximos fluxos. Avaliar proteção adicional contra destino errado antes do contexto Spring.
 - P1: um contador legado defasado pode colidir com número já utilizado. A restrição de unicidade rejeita a confirmação e a transação reverte a alocação. A reconciliação de dados legados permanece pendente caso a divergência seja encontrada.
 - P1 segurança: fallbacks antigos de credenciais foram removidos, mas valores anteriores podem persistir no histórico Git. Classificar e rotacionar se reais; remoção do arquivo atual não elimina exposição histórica. Não reescrever histórico sem aprovação.
 - P2: avisos de repositórios Maven (timeouts/401), agente dinâmico Mockito, templates Thymeleaf ausentes; não bloqueiam checkpoint. Rever quando pertinente, sem ampliar escopo.
@@ -408,6 +420,8 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 - 28/11 — 9A concluído na árvore de trabalho com conciliação operacional, importações, proteção dos fechamentos e integralização inicial de Mercadorias. Suíte integral com 196 testes aprovados e schema V14.
 - 28/11 — 9A publicado em `bc0ef2d`. 9B concluído na árvore de trabalho com reversões operacionais de estoque, aquisição e depreciação, conciliação por data e auditoria. Suíte integral com 204 aprovados e schema V15.
 
-- 28/11 — 10A publicado em `0e0fabe` e 10B em `8a90cfb`. O 10C foi validado com 237 testes e schema V15. A publicação do 10C está pendente.
+- 28/11 — 10A publicado em `0e0fabe` e 10B em `8a90cfb`. O 10C foi validado com 237 testes e schema V15. O 10C foi publicado em `a9acb7a`.
 
-Fontes consultadas incluem o planejamento de 22/11, os registros de desenvolvimento fornecidos pelo desenvolvedor e os relatórios Surefire locais conferidos em 28/11.
+- 29/11 — 11A validado com 246 testes, cancelamento auditado de rascunhos manuais e 58 endpoints. Revisão definitiva apta para commit. Próximo incremento: 11B, Exportação PDF.
+
+Fontes consultadas incluem o planejamento de 22/11, os registros de desenvolvimento fornecidos pelo desenvolvedor e os relatórios Surefire locais conferidos em 28 e 29/11.

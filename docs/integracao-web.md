@@ -1,21 +1,21 @@
 # LEX — Preparação da integração web
 
-Planejamento iniciado no 6D, com as rotas de autenticação do 10B e os serviços de consulta do 10C. A entrega acadêmica continua prevista para 30/11/2026.
+Contratos consolidados após a validação do 11A em 29/11/2026. A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026.
 
 ## Estrutura atual
 
 | Área | Verificado no repositório e no terminal |
 | --- | --- |
 | Backend | Java 21 e Spring Boot 4.1.2 no `pom.xml`, com starters MVC, Thymeleaf, Validation, JPA e Flyway, driver PostgreSQL e Maven Wrapper. |
-| Camada web | Seis rotas de autenticação implementadas. Páginas, recursos estáticos e controllers contábeis permanecem planejados. |
+| Camada web | 52 rotas contábeis em oito controllers e seis rotas de autenticação implementadas. Páginas e recursos estáticos permanecem na etapa de frontend. |
 | Identidade e empresa | Spring Security 7.1.2 autentica por e-mail e senha e mantém a sessão no servidor. Os serviços do 10A gerenciam empresas, calendário e consulta ao plano. A titularidade é validada no serviço pela identidade autenticada. |
-| Contabilidade | Serviços de plano, lançamentos, estorno, abertura, cinco relatórios e fechamento estão disponíveis. `ConsultaContabil` valida o contexto para consultas. Há records de abertura, relatórios e fechamento. Alguns comandos retornam entidades e precisarão de DTOs de saída na camada web. |
-| Auditoria | Os serviços do 10C consultam os eventos persistidos por empresa ou por usuário. Os endpoints estão planejados para a integração HTTP. |
+| Contabilidade | Serviços de plano, lançamentos, estorno, abertura, cinco relatórios e fechamento estão disponíveis. `ConsultaContabil` valida o contexto para consultas. Há records de abertura, relatórios e fechamento. A API converte os retornos de entidades em DTOs de saída. |
+| Auditoria | Os serviços do 10C consultam os eventos persistidos por empresa ou por usuário. Os endpoints HTTP entregam uma projeção selecionada dos eventos. |
 | Perfis | `application.yaml` usa `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. O perfil de teste exige `TEST_DB_URL`, `TEST_DB_USERNAME` e `TEST_DB_PASSWORD`. O perfil `local` permite cookie de sessão em HTTP para desenvolvimento. Flyway ativo, Hibernate em `validate` e `open-in-view: false`. Schema validado na V15. |
 | Ferramentas | Java 21.0.10, Node 24.22.1 e npm 11.19.1 acessíveis, com Node e npm fornecidos pelo ambiente da IDE. Clientes Docker e Compose encontrados. Não foi verificada a disponibilidade do daemon nem de um ambiente externo. |
 | Implantação | Nenhum Dockerfile, Compose, pipeline ou manifesto de hospedagem versionado foi encontrado. O JAR executável do Spring Boot e o PostgreSQL são a base reaproveitável. |
 
-A suíte integral do 10C aprovou 237 testes em PostgreSQL 18.4, com schema V15. O próximo incremento é o 11A, API HTTP. [Andamento](andamento.md).
+A suíte integral do 11A aprovou 246 testes em PostgreSQL 18.4, com schema V15. O checkpoint publicado do 10C é `a9acb7a05b48c9cff2a4eb9714bb943451734b3c`. O 11A está apto para commit. O próximo incremento é o 11B, Exportação PDF. [Andamento](andamento.md).
 
 ## Arquitetura preferencial do Plano B
 
@@ -31,90 +31,126 @@ A suíte integral do 10C aprovou 237 testes em PostgreSQL 18.4, com schema V15. 
 
 O colaborador pode desenvolver o Plano A em paralelo ao backend. O Plano B é a contingência do desenvolvedor principal e só começa após a conclusão e validação integral do backend. Sua preferência é HTML5, CSS3 e JavaScript com Thymeleaf e Spring MVC. Ambos compartilham backend, contratos HTTP, regras contábeis e identidade oficial. A escolha ocorre antes da estabilização final por funcionamento, cobertura, acessibilidade e prontidão para implantação. [Guia frontend](guia-frontend.md).
 
-## Contratos HTTP implementados e planejados
+## Contratos HTTP implementados
 
-- Prefixo comum `/api/v1`. Na tabela, `{E}` expande para `/empresas/{e}`, `{X}` para `{E}/exercicios/{x}` e `{L}` para `{E}/lancamentos/{l}`. Os identificadores `e`, `x`, `p`, `l` e `s` são UUIDs de empresa, exercício, período ou partida conforme a rota, lançamento e estorno. `?` indica parâmetro opcional. GET sem código indicado retorna 200.
-- **T** exige sessão ativa e titularidade. **A** acrescenta empresa ativa e não arquivada. Toda referência de exercício, período, plano, conta, lançamento e partida deve ser validada no escopo autorizado. A edição e o arquivamento exigem autorização no serviço. A seleção de empresa na tela só define o contexto de navegação.
-- **Implementado** identifica as seis rotas HTTP do 10B. As demais estão planejadas. Nelas, **Disponível** indica que o serviço de aplicação existe, e **Pendente** indica trabalho previsto no backend além da camada HTTP.
-- Erros comuns incluem 400 para JSON ou parâmetros malformados, 401 para sessão ausente, 403 para CSRF inválido ou política de acesso e 404 para recurso fora do escopo, com a mesma resposta de recurso inexistente. Usar 409 para conflito de estado e 422 para entrada bem formada que viola regra de domínio. A tabela detalha os erros de cada operação.
-- Propor `application/problem+json` com `status`, `title`, `code`, `detail` seguro e `fieldErrors` quando aplicável. A camada HTTP deve classificar erros de domínio de forma estável. Exceções inesperadas retornam mensagem genérica e identificador de correlação, sem stack traces, SQL, credenciais ou dados de outra empresa.
-- Usar UUID em string, datas contábeis ISO `YYYY-MM-DD`, instantes ISO com offset e valores monetários como strings decimais. Preservar `BigDecimal` no servidor e evitar cálculos monetários com `Number` no navegador. Paginar listagens com limites e ordenação estável. Criações retornam 201 e `Location` quando houver URL canônica de detalhe. Os DTOs de relatórios e abertura existentes servem como base, com adaptação explícita de tipos e campos para HTTP.
+Os 58 endpoints usam o prefixo `/api/v1`. Na matriz, `E` representa `/empresas/{empresaId}`, `X` representa `E/exercicios/{exercicioId}`, `L` representa `E/lancamentos/{lancamentoId}`, `S` representa `E/estoque` e `B` representa `E/patrimonio`. Os parâmetros no caminho são UUIDs. Os campos marcados com `?` são opcionais. Em GET, os filtros são parâmetros de consulta. Nos demais métodos, os campos indicados formam um corpo `application/json`. O símbolo — indica que a operação dispensa corpo ou parâmetros adicionais.
 
-| Método | Rota | Serviço ou adaptação | Parâmetros e entrada | Saída | Autorização | Erros relevantes | Serviço |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| GET | `/auth/csrf` | Token CSRF do Spring Security | — | `token`, `headerName` | Público, vinculado à sessão | 429 | Implementado |
-| POST | `/auth/cadastro` | `UsuarioService.cadastrar` | JSON com `nome`, `email`, `senha` | Identidade, 201 | Público, CSRF | 400, 403, 409, 413, 422, 429 | Implementado |
-| POST | `/auth/login` | Spring Security | JSON com `email`, `senha` | Identidade, 200 | Público, CSRF | 400, 401, 403, 413, 429 | Implementado |
-| GET | `/auth/me` | `IdentidadeAutenticada.atual()` | — | Identidade, 200 | Sessão ativa | 401 | Implementado |
-| POST | `/auth/logout` | Logout do Spring Security | — | 204 | Sessão, CSRF | 401, 403, 413, 429 | Implementado |
-| POST | `/auth/senha` | `UsuarioService.alterarSenha` | JSON com `senhaAtual`, `novaSenha` | 204, exige novo login | Sessão, CSRF | 400, 401, 403, 413, 422, 429 | Implementado |
-| GET | `/empresas` | `EmpresaService.listar` | página, tamanho | Página de EmpresaDto | Sessão, somente empresas do principal | 400 | Disponível |
-| POST | `/empresas` | `EmpresaService.cadastrar` | corpo EmpresaEntrada e início da escrituração | EmpresaDto, 201 | Titular deriva do principal | 409 CNPJ, 422 dados | Disponível |
-| GET | `/empresas/{e}` | `EmpresaService.consultar` | e | EmpresaDto | T | 404 | Disponível |
-| PATCH | `/empresas/{e}` | `EmpresaService.atualizar` | e, corpo EmpresaEdicao | EmpresaDto | A | 409 CNPJ, 422 dados | Disponível |
-| POST | `/empresas/{e}/arquivamento` | `EmpresaService.arquivar` | e, corpo ArquivamentoEntrada | EmpresaDto | A | 409 estado, 422 motivo | Disponível |
-| GET | `{E}/plano-contas` | Consulta autorizada do plano a criar, com ContaContabilRepository | e | PlanoDto | A | 404 plano | Pendente |
-| POST | `{E}/plano-contas` | PlanoContasService.provisionar | e | PlanoDto, 201 | A | 409 plano existente ou modelo indisponível | Disponível |
-| GET | `{E}/exercicios` | Consulta autorizada a criar | e, página, tamanho | Página de ExercicioDto | A | 400 | Pendente |
-| POST | `{E}/exercicios` | Cadastro de exercício a criar | e, corpo ExercicioEntrada | ExercicioDto, 201 | A | 409 ano duplicado, 422 calendário | Pendente |
-| GET | `{X}/periodos` | Consulta autorizada a criar, com PeriodoContabilRepository | e, x | lista de PeriodoDto | A, exercício da empresa | 404 exercício | Pendente |
-| POST | `{X}/periodos` | Cadastro de período a criar | e, x, corpo PeriodoEntrada | PeriodoDto, 201 | A, exercício da empresa | 409 encerrado ou mês duplicado, 422 calendário | Pendente |
-| POST | `{E}/lancamentos` | LancamentoContabilService.criarRascunho | e, corpo RascunhoEntrada | LancamentoDto, 201 | A, exercício e período da empresa | 404 vínculos, 409 encerrado, 422 data ou histórico | Disponível |
-| GET | `{E}/lancamentos` | Consulta paginada autorizada a criar | e, exercicioId, periodoId?, status?, inicio?, fim?, página, tamanho | Página de LancamentoResumo | A, filtros no escopo | 404 vínculos, 422 intervalo | Pendente |
-| GET | `{L}` | Consulta autorizada a criar, com LancamentoContabilRepository e PartidaContabilRepository | e, l | LancamentoDto com partidas | A, lançamento da empresa | 404 lançamento | Pendente |
-| POST | `{L}/partidas` | LancamentoContabilService.adicionarPartida | e, l, corpo PartidaEntrada | PartidaDto, 201 | A, rascunho e conta do plano | 404 IDs, 409 estado, 422 conta ou valor | Disponível |
-| DELETE | `{L}/partidas/{p}` | LancamentoContabilService.removerPartida | e, l, p | 204 | A, partida do lançamento | 404 vínculo, 409 estado | Disponível |
-| POST | `{L}/confirmacao` | LancamentoContabilService.confirmarLancamento | e, l | LancamentoDto, 200 | A, lançamento da empresa | 404 lançamento, 409 estado, calendário ou continuidade, 422 partidas ou limite temporal | Disponível |
-| DELETE | `{L}` | Cancelamento de rascunho manual a criar, com auditoria na mesma transação | e, l | 204 | A, somente rascunho manual da empresa | 404 lançamento, 409 estado ou origem | Pendente |
-| POST | `{L}/estornos` | LancamentoContabilService.criarRascunhoEstorno | e, l original, corpo EstornoEntrada | LancamentoDto, 201 | A, original e destino da empresa | 404 vínculos, 409 reserva ou estado, 422 data | Disponível |
-| POST | `{E}/estornos/{s}/confirmacao` | LancamentoContabilService.confirmarEstorno | e, s | LancamentoDto, 200 | A, estorno e original da empresa | 404 vínculos, 409 estado ou continuidade, 422 data ou divergência das partidas | Disponível |
-| DELETE | `{E}/estornos/{s}` | LancamentoContabilService.cancelarRascunhoEstorno | e, s | 204 | A, estorno da empresa | 404 estorno, 409 estado | Disponível |
-| POST | `{X}/saldos-iniciais` | LancamentoContabilService.registrarSaldosIniciais | e, x, corpo AberturaEntrada | AberturaConfirmada, 201 | A, exercício e contas do plano | 404 vínculos, 409 exercício ou abertura existente, 422 valores ou equilíbrio | Disponível |
-| GET | `{X}/relatorios/diario` | LivroDiarioService.emitir | e, x, inicio, fim | LivroDiario | T, exercício da empresa | 404 exercício, 422 intervalo | Disponível |
-| GET | `{X}/relatorios/razao` | LivroRazaoService.emitir ou emitirIntegral | e, x, contaId?, inicio, fim | LivroRazao ou LivroRazaoIntegral | T, exercício e conta no escopo | 404 vínculos, 422 intervalo ou conta sintética | Disponível |
-| GET | `{X}/relatorios/balancete` | BalanceteService.emitir | e, x, inicio, fim | Balancete | T, exercício da empresa | 404 exercício, 409 hierarquia, 422 intervalo | Disponível |
-| GET | `{X}/relatorios/bp` | BalancoPatrimonialService.emitir | e, x, dataBase | BalancoPatrimonial | T, exercício da empresa | 404 exercício, 409 classificação, 422 data | Disponível |
-| GET | `{X}/relatorios/dre` | DreService.emitir | e, x, inicio, fim | Dre | T, exercício da empresa | 404 exercício, 409 classificação, 422 intervalo | Disponível |
-| POST | `{X}/periodos/{p}/encerramento` | FechamentoContabilService.encerrarPeriodo | e, x, p | PeriodoEncerrado, 200 | A, período do exercício | 404 vínculos, 409 ordem, rascunhos, dezembro ou estado | Disponível |
-| POST | `{X}/encerramento` | FechamentoContabilService.encerrarExercicio, inclui o transporte | e, x | ExercicioEncerrado, 200 | A, origem e sucessor da empresa | 404 exercício, 409 pendências, destino ou estado, 422 classificação ou conta inativa | Disponível |
-| GET | `{X}/continuidade` | Projeção de vínculo e lançamentos técnicos a criar | e, x de origem | ContinuidadeDto | A, origem e sucessor da empresa | 404 exercício ou continuidade | Pendente |
-| GET | `{E}/auditoria` | AuditoriaConsultaService.consultarEmpresa | e, inicio?, fim?, acao?, entidade?, entidadeId?, pagina?, tamanho? | EventoAuditoria.Pagina | T, eventos da empresa | 400 filtros, 422 intervalo | Disponível |
-| GET | `/auditoria/pessoal` | AuditoriaConsultaService.consultarHistoricoPessoal | empresaId?, inicio?, fim?, acao?, entidade?, entidadeId?, pagina?, tamanho? | EventoAuditoria.Pagina | Sessão ativa, eventos do próprio usuário no escopo autorizado | 400 filtros, 422 intervalo | Disponível |
-| GET | `{X}/relatorios/{tipo}/pdf` | Exportador a criar, usando os serviços de relatórios | e, x, tipo, filtros conforme relatório | application/pdf, 200 | Mesmo escopo do relatório | 404 tipo ou recurso, 409 dados ou PDF integral indisponível, 422 filtros | Pendente |
+| Método e caminho | Entrada | Resposta de sucesso |
+| --- | --- | --- |
+| `GET /auth/csrf` | — | 200, token e headerName |
+| `POST /auth/cadastro` | nome, email, senha | 201, Identidade |
+| `POST /auth/login` | email, senha | 200, Identidade e sessão |
+| `GET /auth/me` | — | 200, Identidade |
+| `POST /auth/logout` | — | 204 |
+| `POST /auth/senha` | senhaAtual, novaSenha | 204, encerra sessão |
+| `GET /empresas` | pagina?, tamanho? | 200, página de Empresa |
+| `POST /empresas` | razaoSocial, nomeFantasia?, cnpj?, inicioEscrituracao | 201, Empresa e Location |
+| `GET E` | — | 200, Empresa |
+| `PATCH E` | razaoSocial?, nomeFantasia?, cnpj? | 200, Empresa |
+| `POST E/arquivamento` | motivo | 200, Empresa |
+| `POST E/reativacao` | — | 200, Empresa |
+| `GET E/plano-contas` | — | 200, plano e contas |
+| `GET E/exercicios` | pagina?, tamanho? | 200, página de Exercicio |
+| `GET X` | — | 200, Exercicio |
+| `POST E/exercicios/inicial` | inicioEscrituracao | 201, Exercicio e Location |
+| `POST E/exercicios` | ano | 201, exercício sucessor e Location |
+| `GET X/periodos` | — | 200, lista de Competencia |
+| `GET X/periodos/{periodoId}` | — | 200, Competencia |
+| `POST X/periodos` | inicioEscrituracao | 200, lista de Competencia |
+| `GET E/lancamentos` | exercicioId, periodoId?, status?, inicio?, fim?, pagina?, tamanho? | 200, página de Lancamento |
+| `POST E/lancamentos` | exercicioId, periodoId, data, historico | 201, Lancamento e Location |
+| `GET L` | — | 200, lancamento e partidas |
+| `DELETE L` | — | 204, cancela rascunho manual e registra auditoria |
+| `POST L/partidas` | contaId, tipo, valor, historico? | 201, Partida |
+| `DELETE L/partidas/{partidaId}` | — | 204 |
+| `POST L/confirmacao` | — | 200, Lancamento confirmado |
+| `POST L/estornos` | exercicioDestinoId, periodoDestinoId, data, historico | 201, Lancamento e Location |
+| `POST E/estornos/{estornoId}/confirmacao` | — | 200, Lancamento de estorno confirmado |
+| `DELETE E/estornos/{estornoId}` | — | 204, cancela rascunho de estorno |
+| `POST X/saldos-iniciais` | periodoId, data, historico, saldos[] | 201, AberturaConfirmada e Location |
+| `GET X/relatorios/diario` | inicio, fim | 200, LivroDiario |
+| `GET X/relatorios/razao` | inicio, fim, contaId? | 200, LivroRazao por conta ou LivroRazaoIntegral |
+| `GET X/relatorios/balancete` | inicio, fim | 200, Balancete |
+| `GET X/relatorios/bp` | dataBase | 200, BalancoPatrimonial |
+| `GET X/relatorios/dre` | inicio, fim | 200, Dre |
+| `GET X/conciliacao` | dataBase | 200, ConciliacaoOperacional |
+| `POST X/periodos/{periodoId}/encerramento` | — | 200, PeriodoEncerrado |
+| `POST X/encerramento` | — | 200, ExercicioEncerrado |
+| `GET E/auditoria` | inicio?, fim?, acao?, entidade?, entidadeId?, pagina?, tamanho? | 200, página de auditoria |
+| `GET /auditoria/pessoal` | Mesmos filtros e empresaId? | 200, página de auditoria |
+| `GET S/produtos` | — | 200, lista de Produto |
+| `POST S/produtos` | codigo, descricao, unidade | 201, Produto e Location |
+| `GET S/produtos/{produtoId}` | — | 200, produto, saldo, movimentos e reversoes |
+| `PATCH S/produtos/{produtoId}` | ativo | 200, Produto |
+| `POST S/compras` | OperacaoEstoque | 201, OperacaoEstoqueConfirmada |
+| `POST S/vendas` | OperacaoEstoque | 201, OperacaoEstoqueConfirmada |
+| `POST S/saldos-iniciais` | aberturaId, lotes[] | 201, lista de movimentos da abertura |
+| `POST S/movimentos/{movimentoId}/estornos` | periodoDestinoId, data, historico | 201, ReversaoOperacional |
+| `GET B/ativos` | — | 200, lista de FichaAtivo |
+| `GET B/ativos/{ativoId}` | — | 200, FichaAtivo |
+| `POST B/ativos` | Aquisicao | 201, FichaAtivo e Location |
+| `POST B/ativos/{ativoId}/disponibilidade` | exercicioId, periodoId, data | 200, FichaAtivo |
+| `POST B/saldos-iniciais` | aberturaId, bens[] | 201, lista de FichaAtivo |
+| `POST B/ativos/{ativoId}/estornos` | periodoDestinoId, data, historico | 201, ReversaoOperacional |
+| `POST B/ativos/{ativoId}/apropriacoes` | exercicioId, periodoId | 201, ApropriacaoDepreciacao |
+| `POST B/depreciacao/processamentos` | exercicioId, periodoId | 200, ProcessamentoDepreciacao |
+| `POST B/depreciacao/apropriacoes/{apropriacaoId}/estornos` | historico | 201, ReversaoOperacional |
 
-### DTOs de entrada e saída
+### Tipos, autorização e paginação
 
-| Contrato | Campos preliminares |
+- UUIDs são strings. Datas contábeis usam `AAAA-MM-DD`, competências e início da escrituração usam `AAAA-MM`, e instantes de auditoria usam ISO 8601 com offset. `ano`, `pagina`, `tamanho` e contagens de meses são inteiros. Campos como `ativo` e `depreciavel` são booleanos. `tipo` de partida aceita `DEBITO` ou `CREDITO`, e `status` do lançamento aceita `RASCUNHO`, `CONFIRMADO` ou `ESTORNADO`.
+- Envie valores decimais como strings, por exemplo `"10.25"`. O servidor também aceita números JSON compatíveis com `BigDecimal`, mas o cliente JavaScript deve preservar a precisão antes do envio. As respostas monetárias e de quantidade em `BigDecimal` são strings decimais sem notação científica. Os números contábeis `numero`, `numeroContabil` e `numeroLancamento` são inteiros JSON. Acima de `Number.MAX_SAFE_INTEGER`, a leitura padrão do JavaScript pode perder precisão. Use os UUIDs para navegar e uma leitura que preserve inteiros para exibir esses números integralmente.
+- Empresas, exercícios e lançamentos retornam `{pagina, tamanho, temProxima, itens}`. A auditoria usa `eventos` no lugar de `itens` e ordena de forma decrescente por instante e UUID. A página inicial é zero, o tamanho padrão é 50 e o máximo é 100. Siga `temProxima` para carregar outra página. Os intervalos de auditoria são inclusivos. Para lançamentos, as datas omitidas usam os limites do exercício. A consulta de livros e demonstrações retorna o recorte completo. Produtos e ativos usam listas.
+- `GET /auth/csrf`, cadastro e login são públicos. Cadastro e login exigem CSRF. As demais rotas exigem sessão ativa e todas as escritas exigem CSRF. O servidor obtém `usuarioId` de `IdentidadeAutenticada.atual()` e os serviços validam a titularidade e os vínculos empresariais. Os corpos contábeis rejeitam propriedades desconhecidas. A cadeia autoriza pares explícitos de método e caminho e aplica negação padrão.
+- Empresas arquivadas continuam acessíveis ao titular para cadastro em modo de consulta, plano, calendário, lançamentos, livros, demonstrações e auditoria. A reativação é um comando próprio. Escrituração, estoque, patrimônio, conciliação operacional e fechamento seguem as restrições de empresa ativa dos serviços.
+
+### Corpos compostos
+
+| Corpo | Campos e tipos |
 | --- | --- |
-| Identidade, cadastro e CSRF | Cadastro e login retornam `usuarioId`, `nome` e `email`. `GET /auth/me` lê os mesmos campos da sessão. A resposta de CSRF contém `token` e `headerName`. |
-| `EmpresaEntrada`, `EmpresaEdicao`, `ArquivamentoEntrada`, `EmpresaDto` | Cadastro com `razaoSocial`, `nomeFantasia?`, `cnpj?`. Edição parcial dos mesmos campos. Arquivamento com `motivo`. Saída com os dados da empresa, `id`, `ativa` e `arquivadaEm?`. |
-| `PlanoDto` | ID, versão do modelo e contas com ID, pai, código, nome, tipo, natureza, grupo, estado e classificações, quando aplicáveis. |
-| `ExercicioEntrada`, `PeriodoEntrada` | Ano do exercício ou mês do período. O servidor deriva as datas do calendário civil adotado na V4. |
-| `ExercicioDto`, `PeriodoDto` | ID, ano, mês quando aplicável, datas inicial e final, status e `exercicioOrigemId?` para exercício. O servidor define status e vínculo. |
-| `RascunhoEntrada`, `PartidaEntrada` | Rascunho com `exercicioId`, `periodoId`, `data` e `historico`. Partida com `contaId`, `tipo`, `valor` e `historico?`. |
-| `LancamentoResumo`, `LancamentoDto`, `PartidaDto` | Cabeçalho com ID, exercício, período, data, número quando confirmado, origem, status, histórico e ID do original se for estorno. O detalhe acrescenta as partidas com ID, conta, tipo, valor e histórico. |
-| `EstornoEntrada`, `AberturaEntrada` | Estorno com `exercicioDestinoId`, `periodoDestinoId`, `data` e `historico`. Abertura com `periodoId`, `data`, `historico` e `saldos[]` com conta, tipo e valor. Adaptar para `AberturaContabil` no servidor, usando o principal e os IDs da rota. |
-| `ContinuidadeDto` | Continuidade com exercícios de origem e destino, data e referências técnicas opcionais. |
-| `EventoAuditoria.Pagina` | Página, tamanho, próxima página e eventos. Cada evento traz ID, ação, entidade, referência, autor quando identificado, empresa quando aplicável e instante. Os detalhes anteriores e novos contêm somente os campos permitidos da gravação original. |
-| `LivroRazaoIntegral` | Empresa, exercício, intervalo e lista de livros por conta, com saldo anterior, movimentos, totais e saldo final já apurados. |
-| Relatórios | Reutilizar os records contábeis como base dos DTOs HTTP. Preservar referência e ordem das partidas, saldos assinados, indicadores de equilíbrio e ressalva da migração na DRE. |
+| `OperacaoEstoque` | UUIDs `exercicioId`, `periodoId`, `produtoId` e `contrapartidaId`. Data `data`. Decimais positivos `quantidade` e `valorUnitario`. Texto `historico`. |
+| `lotes[]` | Em cada item, UUID `produtoId` e decimais positivos `quantidade` e `custoUnitario`. O corpo inclui o UUID `aberturaId`. |
+| `Aquisicao` | UUIDs `exercicioId`, `periodoId`, `contaPatrimonialId` e `contrapartidaId`. Textos `codigo`, `descricao` e `historico`. Datas `dataAquisicao` e `dataDisponibilidade?`. Decimal positivo `custoAquisicao`, decimal não negativo `valorResidual` e booleano `depreciavel`. Inteiro positivo `vidaUtilMeses?` e UUID `contaDespesaId?`, sujeitos à regra de ativo depreciável. |
+| `bens[]` | Em cada item, textos `codigo` e `descricao`, UUID `contaPatrimonialId`, UUID `contaDespesaId?`, datas `dataAquisicao` e `dataDisponibilidade?`, decimal positivo `custoHistorico`, booleano `depreciavel`, decimais não negativos `valorResidual` e `depreciacaoAcumulada`, inteiro positivo `vidaUtilMeses?`, inteiro não negativo `mesesConsumidos` e booleano `mesAberturaJaApropriado`. O corpo inclui o UUID `aberturaId`. |
+| `saldos[]` | Em cada item, UUID `contaId`, enum `tipo` e decimal positivo `valor`. O lançamento de abertura exige ao menos duas partidas e saldo equilibrado. |
+| Disponibilidade e depreciação | Disponibilidade recebe os UUIDs `exercicioId` e `periodoId` e a data `data`. Apropriação individual e processamento da competência recebem os dois UUIDs. Reversão de apropriação recebe o texto `historico`. Em reversões de compra, venda e aquisição, `periodoDestinoId` é UUID, `data` é uma data contábil e `historico` é texto. |
 
-O encerramento anual inclui a continuidade na mesma operação. A rota GET é somente consulta do vínculo e referências, inclusive quando o saldo zero dispensou lançamento de abertura. A API não aceitará comandos independentes de transporte ou alteração direta de estado.
+No `PATCH E`, omitir um campo conserva o valor anterior. Envie `null` para limpar `nomeFantasia` ou `cnpj`. `razaoSocial` precisa ser preenchida quando informada. O cadastro de empresa exige `inicioEscrituracao` e provisiona o plano e o calendário na mesma operação.
 
-Na rota planejada do Razão, `contaId` seleciona a emissão individual. Sem esse filtro, o controller pode aproveitar `emitirIntegral`, que agrupa saldos anteriores e movimentos em `REPEATABLE READ` e inclui contas analíticas inativas com histórico. A futura exportação pode consumir os saldos já apurados. O histórico completo de lançamentos ainda depende de consulta própria, e os PDFs permanecem planejados.
+### Campos de resposta e encadeamento
 
-Para os endpoints de auditoria, use instantes com offset e limites inclusivos. Os filtros de ação e entidade usam os valores persistidos. `pagina` começa em zero, `tamanho` tem padrão 50 e máximo 100 e `temProxima` indica continuação. A ordenação é por instante e UUID decrescentes. A projeção preserva referências e seleciona detalhes por chave e tipo. Textos livres, dados cadastrais sensíveis e eventos anônimos de autenticação ficam fora da resposta.
+| Recurso | Campos para a integração |
+| --- | --- |
+| Identidade e empresa | Identidade traz `usuarioId`, `nome` e `email`. Empresa traz `id`, `razaoSocial`, `nomeFantasia`, `cnpj`, `ativa`, `arquivadaEm`, `arquivadaPor` e `motivoArquivamento`. |
+| Plano e calendário | Plano traz `id`, `empresaId`, `modeloVersao` e `contas`. Cada conta traz `id`, `codigo`, `descricao`, `tipo`, `natureza`, `grupo`, `classificacaoBP`, `classificacaoDRE`, `contaPaiId`, `redutora`, `contaReduzidaId`, `ativa` e `modeloContaId`. Exercício traz `id`, `empresaId`, `ano`, `inicio`, `fim`, `status` e `exercicioOrigemId`. Competência traz `id`, `exercicioId`, `ano`, `mes`, `inicio`, `fim` e `status`. |
+| Lançamento, partida e abertura | O resumo traz `id`, `empresaId`, `exercicioId`, `periodoId`, `data`, `numero`, `origem`, `status`, `historico` e `estornoDeId`. `GET L` retorna `{lancamento, partidas}`. Partida traz `id`, `contaId`, `tipo`, `valor` e `historico`. `AberturaConfirmada` traz `lancamentoId`, `empresaId`, `exercicioId`, `periodoId`, `numero`, `data`, `origem`, `confirmadoPor` e `confirmadoEm`. Use o `lancamentoId` como `aberturaId` nas importações operacionais. |
+| Estoque | Produto traz `id`, `empresaId`, `codigo`, `descricao`, `unidade` e `ativo`. A ficha contém `produto`, `saldo` com `quantidade` e `valor`, `movimentos` e `reversoes`. Cada movimento traz `id`, `produtoId`, `empresaId`, `exercicioId`, `periodoId`, `usuarioId`, `data`, `tipo`, `quantidade`, `valorTotal` e `lancamentoId`. Compra e venda retornam `movimentoId`, `lancamentoId`, `numeroContabil`, `quantidade`, `valorComercial` e `custoEstoque`. |
+| Patrimônio e depreciação | A ficha identifica o ativo por `id` e inclui `situacao`, `origem`, `lancamentoId`, `lancamentoAberturaId`, `custoAquisicao`, `valorResidual`, `vidaUtilMeses`, `baseDepreciavel`, `depreciacaoAcumulada`, `valorContabilLiquido`, `apropriacoes` e `estornoAquisicao`. Cada apropriação traz `id`, `ativoId`, `exercicioId`, `periodoId`, `competencia`, `valor`, `lancamentoId`, `numeroContabil` e `reversao`. O processamento coletivo devolve `competencia`, `processados`, `naoElegiveis`, `jaProcessados` e `valorTotal`. |
+| Reversões | `ReversaoOperacional` traz `operacaoOriginalId`, `lancamentoOriginalId`, `lancamentoEstornoId`, `numeroContabil`, `data` e `usuarioId`. Use a referência contábil, quando presente, em `GET L`. |
+| Fechamento e auditoria | Fechamento mensal dá `exercicioId`, `periodoId` e `dataFinal`. Fechamento anual dá `exercicioOrigemId`, `exercicioDestinoId`, `lancamentoEncerramentoId`, `lancamentoAberturaId` e `resultado`. Cada evento de auditoria traz `id`, `ocorridoEm`, `acao`, `entidade`, `entidadeId`, `usuarioId`, `empresaId`, `anteriores` e `novos`. Estes dois últimos, quando presentes, contêm `campos` e `competencias` com valores selecionados em strings. |
+| Relatórios | Use os valores já apurados pelo servidor. O Diário traz `lancamentos`, `totalDebitos` e `totalCreditos`. O Razão individual traz `conta`, `movimentos` e `saldos`, e o integral reúne os livros em `contas`. O Balancete traz `linhas`, `totais` e `equilibrio`. O BP traz `secoes` e totais patrimoniais. A DRE traz `linhas`, `contas` e indicadores do efeito da migração. A conciliação traz `empresaId`, `exercicioId`, `dataBase` e `itens` com conta, saldos e diagnóstico. |
 
-Diário, Razão, Balancete, BP, DRE e auditoria podem ser consultados pelo titular ativo de empresa arquivada. As escritas continuam exigindo empresa ativa. Consultas operacionais de estoque e patrimônio mantêm a autorização anterior.
+### Erros e cancelamento de rascunhos manuais
 
-Reservar espaços de navegação para estoque, ativos e depreciação. Definir as rotas e DTOs operacionais após validar as regras desses módulos e sua contabilização.
+A API contábil retorna `application/problem+json` com `status`, `title`, `code` e `detail`. Validação de campos no MVC pode acrescentar `fieldErrors[]`, com `field` e `message`. Interprete `400` para requisição inválida, `401` para sessão ausente, `403` para acesso proibido ou CSRF inválido, `404` para recurso inexistente ou indisponível ao usuário, `409` para conflito e `422` para violação de regra contábil. Um `500` inesperado inclui `correlationId` para localizar a ocorrência no log. As rotas de autenticação mantêm seus contratos de erro, inclusive `429` com `Retry-After`.
+
+`DELETE L` cancela somente rascunho `MANUAL` sem número e sem dados de confirmação, com ou sem partidas. Recurso indisponível retorna `404` e estado ou origem incompatível retorna `409`. A exclusão das partidas, do cabeçalho e a auditoria formam uma transação. O comando não consome numeração nem altera saldos. Depois de cancelar o último rascunho da competência, o fechamento pode prosseguir se as outras condições forem atendidas. Para desistir de um rascunho de estorno, use `DELETE E/estornos/{estornoId}`.
+
+O evento `CANCELAR_RASCUNHO_MANUAL` pode ser recuperado por `acao` e pelo `entidadeId` original em `GET E/auditoria`. O evento identifica empresa, responsável e instante. Em `anteriores.campos`, expõe `exercicioId`, `periodoId`, `dataContabil` e `quantidadePartidas`. A auditoria persistida guarda IDs, contas, tipos e valores das partidas removidas. A resposta pública omite os detalhes individuais. Históricos livres ficam fora desse registro.
+
+### Rotas dispensadas e próximo incremento
+
+- O provisionamento separado do plano é dispensável no fluxo normal. A criação da empresa provisiona o plano e `GET E/plano-contas` o recupera.
+- A consulta independente de continuidade anual é dispensável. Para restaurar a navegação após recarregar, localize o sucessor pelo `exercicioOrigemId` e consulte as ações `ENCERRAR_EXERCICIO` e `TRANSPORTAR_SALDOS` na auditoria. Os eventos preservam os vínculos e, quando existir, o `lancamentoId` correspondente.
+- Listagens operacionais em listas, custo preexistente das consultas patrimoniais, representação de inteiros longos em JavaScript e diagnóstico limitado de erros inesperados permanecem como limitações. As exportações PDF são o próximo incremento, 11B.
+
 
 ## Autenticação, sessão e autorização
 
 - Antes do primeiro POST de autenticação, obtenha o token em `GET /api/v1/auth/csrf`. Envie-o no cabeçalho indicado por `headerName`, com o cookie da mesma sessão. Após o cadastro, faça login em uma chamada separada. Após login, logout ou troca de senha, obtenha um novo token antes do próximo POST. Logout e troca de senha encerram a sessão corrente. Trate `401` de `/auth/me` como ausência de sessão válida. [Referência de CSRF do Spring Security](https://docs.spring.io/spring-security/reference/servlet/exploits/csrf.html).
 - O cookie `LEXSESSION` é `HttpOnly`, `Secure` por padrão e `SameSite=Lax`. A sessão expira após 30 minutos de inatividade e é rastreada somente por cookie. O login rotaciona o identificador. Requisições autenticadas revalidam atividade e versão da credencial. Após troca de senha, outras sessões são rejeitadas no próximo uso.
 - O e-mail é normalizado e a V1 garante unicidade. Senhas novas aceitam de 15 a 128 caracteres Unicode, preservam espaços e usam PBKDF2-HMAC-SHA256 com 600 mil iterações e salt de 16 bytes. O bcrypt legado aceita custos de 4 a 14 e até 72 bytes de entrada. Formatos incompatíveis recebem o mesmo `401` de credenciais inválidas e usuários inativos. O cadastro com e-mail duplicado retorna `409`.
-- Controllers futuros devem obter `usuarioId` de `IdentidadeAutenticada.atual()` e delegar a validação de titularidade aos serviços. A cadeia atual nega rotas por padrão. A integração deve autorizar explicitamente as páginas públicas, os estáticos necessários e os endpoints contábeis autenticados. Use a mesma origem para frontend e API.
+- Os controllers contábeis usam a identidade da sessão e delegam a titularidade aos serviços. Use a mesma origem para frontend e API. Na etapa da interface, autorize explicitamente as páginas e os recursos estáticos necessários.
 - A auditoria registra cadastro, login aceito ou rejeitado, logout e alteração de senha. Cadastro e alteração de senha compartilham a transação da gravação. A auditoria de login ocorre antes de salvar a nova identidade, e a de logout após invalidar a sessão. Os eventos excluem senhas, hashes, tokens e identificadores de sessão.
 - Provisionar as contas de demonstração por procedimento autorizado, com credenciais fornecidas fora do Git. Configurar segredo de banco e demais credenciais no ambiente de execução. Excluir senhas e tokens de logs, payloads de erro e auditoria. Usar dados fictícios na demonstração.
 
@@ -143,11 +179,11 @@ No frontend, bloqueie envios duplicados enquanto houver requisição pendente. P
 | --- | --- |
 | Login | E-mail e senha, feedback genérico de credenciais e retorno ao contexto após autenticação. |
 | Empresas e painel | Listar, selecionar, cadastrar e editar empresas. Mostrar empresa e exercício atuais e atalhos para lançamentos, livros e fechamento. |
-| Plano, calendário e abertura | Exibir hierarquia e contas analíticas, provisionar plano padrão, listar e cadastrar exercícios e períodos, informar saldos iniciais com débitos, créditos e confirmação explícita. |
-| Lançamentos e partidas | Listar por exercício, período e status. Criar rascunho, editar partidas, conferir totais e confirmar. Exibir a ação de cancelar rascunho manual quando o serviço auditável estiver disponível. |
+| Plano, calendário e abertura | Exibir hierarquia e contas analíticas, listar exercícios e competências, criar sucessor e provisionar competências quando necessário, informar saldos iniciais com débitos, créditos e confirmação explícita. |
+| Lançamentos e partidas | Listar por exercício, período e status. Criar rascunho, editar partidas, conferir totais e confirmar. Exibir o cancelamento auditado de rascunho manual. |
 | Estornos | Selecionar original, data e destino, revisar as partidas invertidas e confirmar ou cancelar o rascunho de estorno. |
 | Livros e demonstrações | Formulários de recorte, tabelas com cabeçalhos, totais, saldos e indicadores. Mostrar ressalva de migração na DRE e oferecer PDF quando habilitado. |
-| Estoque, ativos e depreciação | Reservar as entradas para cadastro e movimentos de estoque, controle patrimonial de ativos e apropriação de depreciação. A experiência será detalhada com os módulos. |
+| Estoque, ativos e depreciação | Oferecer cadastro e movimentos de estoque, controle patrimonial e apropriação de depreciação. |
 | Fechamento e continuidade | Mostrar estados e pendências, pedir confirmação explícita do fechamento mensal ou anual e apresentar referências dos lançamentos e exercício sucessor. |
 | Histórico de operações | Filtrar auditoria por período, ação e entidade. Disponibilizar o PDF do histórico de lançamentos na área de lançamentos ou relatórios. |
 
@@ -170,4 +206,4 @@ Usar rótulos em português brasileiro, navegação por teclado, foco visível, 
 
 Priorizar um fluxo testável do login à consulta da escrituração. Em 29/11, o cronograma reserva estabilização, implantação definitiva, manual e ensaio. [Decisões e cronograma](decisoes-e-cronograma.md).
 
-Dependem de decisão a arquitetura do Plano A, a seleção da versão definitiva, o ambiente e a origem pública do link, a forma de provisionar usuários de demonstração e o mecanismo de geração de PDFs. A integração HTTP deve usar os serviços de consulta do 10C. O cancelamento auditável de rascunho manual e a consulta paginada de lançamentos continuam pendentes. A ressalva sobre o formato acadêmico da DRE permanece registrada. [Andamento](andamento.md).
+Dependem de decisão a arquitetura do Plano A, a seleção da versão definitiva, o ambiente e a origem pública do link, a forma de provisionar usuários de demonstração e o mecanismo de geração de PDFs. A integração HTTP usa os serviços de consulta do 10C e os complementos do 11A. O Plano A pode seguir em paralelo. O Plano B começa após a validação integral do backend. A ressalva sobre o formato acadêmico da DRE permanece registrada. [Andamento](andamento.md).

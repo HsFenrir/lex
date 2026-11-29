@@ -9,6 +9,8 @@ import br.com.lex.domain.contabil.entity.ModeloPlanoContas;
 import br.com.lex.domain.contabil.entity.PlanoContas;
 import br.com.lex.domain.contabil.entity.Usuario;
 import br.com.lex.domain.contabil.enums.TipoConta;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import br.com.lex.domain.contabil.repository.ContaContabilRepository;
 import br.com.lex.domain.contabil.repository.EmpresaRepository;
 import br.com.lex.domain.contabil.repository.ModeloContaContabilRepository;
@@ -17,8 +19,8 @@ import br.com.lex.domain.contabil.repository.PlanoContasRepository;
 import br.com.lex.domain.contabil.repository.UsuarioRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
-import org.springframework.transaction.annotation.Transactional;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.HashMap;
 import java.util.HashSet;
@@ -64,7 +66,7 @@ public class PlanoContasService {
         acesso.usuarioAtivo(usuarioId);
         acesso.empresaDoUsuario(empresaId, usuarioId);
         PlanoContas plano = planoContasRepository.findByEmpresaId(empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Plano de contas da empresa não encontrado."));
+                .orElseThrow(() -> new RecursoIndisponivel("Plano de contas da empresa não encontrado."));
         List<PlanoContabil.Conta> detalhes = contas.findAllByPlanoContasIdOrderByCodigoAsc(plano.getId())
                 .stream()
                 .map(conta -> new PlanoContabil.Conta(conta.getId(), conta.getCodigo(), conta.getNome(),
@@ -86,13 +88,13 @@ public class PlanoContasService {
     public PlanoContas provisionar(UUID empresaId, UUID usuarioId) {
 
         if (empresaId == null || usuarioId == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "Empresa e usuário devem ser informados."
             );
         }
 
         Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new RegraViolada(
                         "Usuário não encontrado."
                 ));
 
@@ -104,7 +106,7 @@ public class PlanoContasService {
 
         Empresa empresa = empresaRepository
                 .findByIdAndUsuarioId(empresaId, usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException(
+                .orElseThrow(() -> new RecursoIndisponivel(
                         "Empresa não encontrada ou não pertence ao usuário."
                 ));
 

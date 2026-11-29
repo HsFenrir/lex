@@ -4,10 +4,12 @@ import br.com.lex.application.contabil.dto.LivroRazao;
 import br.com.lex.application.contabil.dto.LivroRazaoIntegral;
 import br.com.lex.domain.contabil.ApuracaoSaldos;
 import br.com.lex.domain.contabil.enums.TipoConta;
-import br.com.lex.domain.contabil.repository.ContaContabilRepository;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import br.com.lex.domain.contabil.repository.ContaContabilRepository.DadosConta;
-import br.com.lex.domain.contabil.repository.PartidaContabilRepository;
+import br.com.lex.domain.contabil.repository.ContaContabilRepository;
 import br.com.lex.domain.contabil.repository.PartidaContabilRepository.MovimentoEscriturado;
+import br.com.lex.domain.contabil.repository.PartidaContabilRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -35,12 +37,12 @@ public class LivroRazaoService {
                              LocalDate inicio, LocalDate fim) {
         ConsultaContabil.Contexto contexto = consulta.validarHistorico(empresaId, usuarioId, exercicioId, inicio, fim);
         if (contaId == null) {
-            throw new IllegalArgumentException("Uma conta analítica deve ser informada.");
+            throw new RegraViolada("Uma conta analítica deve ser informada.");
         }
         DadosConta conta = contas.buscarDadosDaConta(empresaId, contaId)
-                .orElseThrow(() -> new IllegalArgumentException("Conta não encontrada no plano da empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Conta não encontrada no plano da empresa."));
         if (conta.getTipo() != TipoConta.ANALITICA) {
-            throw new IllegalArgumentException("O Livro Razão exige uma conta analítica.");
+            throw new RegraViolada("O Livro Razão exige uma conta analítica.");
         }
 
         List<MovimentoEscriturado> escriturados = partidas.buscarMovimentosEscriturados(

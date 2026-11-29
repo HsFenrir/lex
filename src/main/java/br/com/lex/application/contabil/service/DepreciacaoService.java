@@ -2,9 +2,9 @@ package br.com.lex.application.contabil.service;
 
 import br.com.lex.application.contabil.dto.AberturaContabil.SaldoPorConta;
 import br.com.lex.application.contabil.dto.ApropriacaoDepreciacao;
+import br.com.lex.application.contabil.dto.ProcessamentoDepreciacao.AtivoNaoElegivel;
 import br.com.lex.application.contabil.dto.ProcessamentoDepreciacao;
 import br.com.lex.application.contabil.dto.ReversaoOperacional;
-import br.com.lex.application.contabil.dto.ProcessamentoDepreciacao.AtivoNaoElegivel;
 import br.com.lex.domain.contabil.entity.AtivoPatrimonial;
 import br.com.lex.domain.contabil.entity.Empresa;
 import br.com.lex.domain.contabil.entity.ExercicioContabil;
@@ -13,6 +13,8 @@ import br.com.lex.domain.contabil.entity.PeriodoContabil;
 import br.com.lex.domain.contabil.entity.Usuario;
 import br.com.lex.domain.contabil.enums.OrigemLancamento;
 import br.com.lex.domain.contabil.enums.TipoPartida;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
 import br.com.lex.domain.contabil.repository.ApropriacaoDepreciacaoRepository;
 import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository;
 import br.com.lex.domain.contabil.repository.PeriodoContabilRepository;
@@ -48,7 +50,7 @@ public class DepreciacaoService {
         var ativo = ativos.bloquearAtivo(empresaId, ativoId);
         var plano = planejar(ativo, YearMonth.from(periodo.getDataFim()));
         if (plano.situacao() != Situacao.APTA) {
-            throw new IllegalStateException(plano.diagnostico());
+            throw new Conflito(plano.diagnostico());
         }
         if (plano.valor().signum() > 0) {
             ativos.bloquearEValidarContasDepreciacao(List.of(ativo));
@@ -62,7 +64,7 @@ public class DepreciacaoService {
         ativos.validarIsolamento();
         contabilidade.validarAcessoOperacional(empresaId, usuarioId);
         var original = apropriacoes.buscar(empresaId, apropriacaoId)
-                .orElseThrow(() -> new IllegalArgumentException("Apropriação não encontrada na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Apropriação não encontrada na empresa."));
         var data = original.competencia().atEndOfMonth();
         LancamentoContabilService.EstornoOperacional estorno = null;
         if (original.lancamentoId() == null) {
@@ -74,7 +76,7 @@ public class DepreciacaoService {
         var ativo = ativos.bloquearAtivo(empresaId, original.ativoId());
         var efetivas = apropriacoes.listar(empresaId, ativo.getId()).stream().filter(a -> a.reversao() == null).toList();
         if (efetivas.isEmpty() || !efetivas.getLast().id().equals(apropriacaoId)) {
-            throw new IllegalStateException("Somente a última apropriação efetiva do ativo pode ser estornada.");
+            throw new Conflito("Somente a última apropriação efetiva do ativo pode ser estornada.");
         }
         LancamentoContabil lancamento = estorno == null ? null : contabilidade.escriturarEstornoOperacional(estorno, historico);
         var reversao = contabilidade.auditarEstornoOperacional(empresaId, usuarioId, "apropriacao_depreciacao",
@@ -104,7 +106,7 @@ public class DepreciacaoService {
             }
         }
         if (!pendencias.isEmpty()) {
-            throw new IllegalStateException("Depreciação anterior pendente por ativo e competência: "
+            throw new Conflito("Depreciação anterior pendente por ativo e competência: "
                     + String.join(", ", pendencias));
         }
         ativos.bloquearEValidarContasDepreciacao(aptas.stream().filter(plano -> plano.valor().signum() > 0)
@@ -123,7 +125,7 @@ public class DepreciacaoService {
         ativos.validarIsolamento();
         contabilidade.validarAcessoOperacional(empresaId, usuarioId);
         var periodo = periodos.findByIdAndEmpresaIdAndExercicioId(periodoId, empresaId, exercicioId)
-                .orElseThrow(() -> new IllegalArgumentException("Período não pertence ao exercício da empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Período não pertence ao exercício da empresa."));
         contabilidade.validarDestinoOperacional(empresaId, usuarioId, exercicioId, periodoId, periodo.getDataFim());
         return periodo;
     }

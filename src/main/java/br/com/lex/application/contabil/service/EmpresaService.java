@@ -1,14 +1,19 @@
 package br.com.lex.application.contabil.service;
 
-import br.com.lex.application.contabil.dto.EmpresaCadastrada;
+import br.com.lex.application.contabil.dto.EmpresaCadastrada.Alteracoes;
 import br.com.lex.application.contabil.dto.EmpresaCadastrada.Dados;
+import br.com.lex.application.contabil.dto.EmpresaCadastrada;
+import br.com.lex.application.contabil.dto.Pagina;
 import br.com.lex.domain.contabil.entity.Empresa;
 import br.com.lex.domain.contabil.entity.PlanoContas;
 import br.com.lex.domain.contabil.entity.Usuario;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import br.com.lex.domain.contabil.repository.EmpresaRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
@@ -55,6 +60,12 @@ public class EmpresaService {
                 .map(EmpresaService::resumo).toList();
     }
 
+    public Pagina<EmpresaCadastrada> listar(UUID usuarioId, Pageable pagina) {
+        acesso.usuarioAtivo(usuarioId);
+        return Pagina.de(empresas.findAllByUsuarioIdOrderByRazaoSocialAscIdAsc(usuarioId, pagina)
+                .map(EmpresaService::resumo));
+    }
+
     public EmpresaCadastrada consultar(UUID empresaId, UUID usuarioId) {
         acesso.usuarioAtivo(usuarioId);
         return resumo(acesso.empresaDoUsuario(empresaId, usuarioId));
@@ -66,6 +77,19 @@ public class EmpresaService {
         Empresa empresa = acesso.bloquearEmpresa(empresaId, usuarioId, LockModeType.PESSIMISTIC_WRITE);
         acesso.validarEmpresaAtiva(empresa);
         EmpresaCadastrada anterior = resumo(empresa);
+        return atualizarDados(empresa, usuarioId, anterior, validos);
+    }
+
+    @Transactional
+    public EmpresaCadastrada atualizarParcialmente(UUID empresaId, UUID usuarioId, Alteracoes alteracoes) {
+        Empresa empresa = acesso.bloquearEmpresa(empresaId, usuarioId, LockModeType.PESSIMISTIC_WRITE);
+        acesso.validarEmpresaAtiva(empresa);
+        EmpresaCadastrada anterior = resumo(empresa);
+        return atualizarDados(empresa, usuarioId, anterior, validar(alteracoes.aplicar(anterior)));
+    }
+
+    private EmpresaCadastrada atualizarDados(Empresa empresa, UUID usuarioId, EmpresaCadastrada anterior,
+                                            Dados validos) {
         empresa.atualizarDados(validos.razaoSocial(), validos.nomeFantasia(), validos.cnpj());
         return registrar(empresa, usuarioId, "ATUALIZAR_EMPRESA", anterior);
     }
@@ -84,7 +108,7 @@ public class EmpresaService {
     public EmpresaCadastrada reativar(UUID empresaId, UUID usuarioId) {
         Empresa empresa = acesso.bloquearEmpresa(empresaId, usuarioId, LockModeType.PESSIMISTIC_WRITE);
         if (empresa.getArquivadaEm() == null) {
-            throw new IllegalStateException("Somente empresas arquivadas podem ser reativadas.");
+            throw new Conflito("Somente empresas arquivadas podem ser reativadas.");
         }
         EmpresaCadastrada anterior = resumo(empresa);
         empresa.reativar();
@@ -109,13 +133,13 @@ public class EmpresaService {
 
     private Dados validar(Dados dados) {
         if (dados == null) {
-            throw new IllegalArgumentException("Informe os dados da empresa.");
+            throw new RegraViolada("Informe os dados da empresa.");
         }
         String razao = texto(dados.razaoSocial(), true, "Razão social", 200);
         String fantasia = texto(dados.nomeFantasia(), false, "Nome fantasia", 200);
         String cnpj = texto(dados.cnpj(), false, "CNPJ", 14);
         if (cnpj != null && !cnpj.matches("[0-9]{14}")) {
-            throw new IllegalArgumentException("O CNPJ deve conter 14 dígitos.");
+            throw new RegraViolada("O CNPJ deve conter 14 dígitos.");
         }
         return new Dados(razao, fantasia, cnpj);
     }
@@ -123,13 +147,13 @@ public class EmpresaService {
     private String texto(String valor, boolean obrigatorio, String campo, int limite) {
         if (valor == null || valor.isBlank()) {
             if (obrigatorio) {
-                throw new IllegalArgumentException(campo + " deve ser informado.");
+                throw new RegraViolada(campo + " deve ser informado.");
             }
             return null;
         }
         String texto = valor.strip();
         if (texto.indexOf(0) >= 0 || texto.codePointCount(0, texto.length()) > limite) {
-            throw new IllegalArgumentException(campo + " inválido.");
+            throw new RegraViolada(campo + " inválido.");
         }
         return texto;
     }

@@ -4,6 +4,8 @@ package br.com.lex.domain.contabil.entity;
 import br.com.lex.domain.contabil.enums.StatusLancamento;
 import br.com.lex.domain.contabil.enums.TipoConta;
 import br.com.lex.domain.contabil.enums.TipoPartida;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -92,46 +94,46 @@ public class PartidaContabil {
             String historico
     ) {
         if (lancamento == null || lancamento.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O lançamento deve estar persistido."
             );
         }
 
         if (lancamento.getStatus() != StatusLancamento.RASCUNHO) {
-            throw new IllegalStateException(
+            throw new Conflito(
                     "Não é permitido adicionar partidas a um lançamento que não esteja em rascunho."
             );
         }
 
         if (contaContabil == null || contaContabil.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A conta contábil deve estar persistida."
             );
         }
 
         if (!lancamento.getPlanoContasId().equals(
                 contaContabil.getPlanoContasId())) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A conta contábil não pertence ao plano de contas do lançamento."
             );
         }
 
         if (!Boolean.TRUE.equals(contaContabil.getAtiva())
                 || contaContabil.getTipo() != TipoConta.ANALITICA) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A conta contábil deve ser analítica e ativa."
             );
         }
 
         if (tipo == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O tipo da partida é obrigatório."
             );
         }
 
         valor = normalizarValor(valor);
         if (historico != null && historico.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O histórico da partida não pode estar vazio."
             );
         }
@@ -150,13 +152,13 @@ public class PartidaContabil {
 
     public static BigDecimal normalizarValor(BigDecimal valor) {
         if (valor == null || valor.signum() <= 0) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O valor da partida deve ser positivo."
             );
         }
 
         if ((long) valor.precision() - valor.scale() > PRECISAO_VALOR - ESCALA_VALOR) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O valor da partida não pode possuir mais de 17 dígitos inteiros."
             );
         }
@@ -164,7 +166,7 @@ public class PartidaContabil {
         try {
             return valor.setScale(ESCALA_VALOR, RoundingMode.UNNECESSARY);
         } catch (ArithmeticException e) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O valor da partida não pode possuir mais de duas casas decimais.",
                     e
             );

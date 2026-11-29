@@ -185,6 +185,7 @@ public interface PartidaContabilRepository
     }
 
     interface DadosPartida {
+        UUID getId();
         UUID getContaContabilId();
         TipoPartida getTipo();
         BigDecimal getValor();

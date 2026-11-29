@@ -1,16 +1,17 @@
 package br.com.lex.application.contabil.service;
 
 import br.com.lex.application.contabil.dto.Balancete;
-import br.com.lex.application.contabil.dto.ConciliacaoOperacional;
 import br.com.lex.application.contabil.dto.ConciliacaoOperacional.Diagnostico;
 import br.com.lex.application.contabil.dto.ConciliacaoOperacional.Item;
 import br.com.lex.application.contabil.dto.ConciliacaoOperacional.Modulo;
+import br.com.lex.application.contabil.dto.ConciliacaoOperacional;
 import br.com.lex.domain.contabil.ApuracaoSaldos;
 import br.com.lex.domain.contabil.enums.OrigemLancamento;
 import br.com.lex.domain.contabil.enums.TipoConta;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
 import br.com.lex.domain.contabil.repository.ApropriacaoDepreciacaoRepository;
-import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository;
 import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository.CustoPorConta;
+import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository;
 import br.com.lex.domain.contabil.repository.ContaContabilRepository;
 import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository;
 import br.com.lex.domain.contabil.repository.PartidaContabilRepository;
@@ -64,7 +65,7 @@ public class ConciliacaoOperacionalService {
                         item.diferenca().toPlainString(), item.saldoPendenteDeImportacao().toPlainString()))
                 .toList();
         if (!divergencias.isEmpty()) {
-            throw new IllegalStateException("Conciliação operacional com divergências: " + String.join("; ", divergencias));
+            throw new Conflito("Conciliação operacional com divergências: " + String.join("; ", divergencias));
         }
     }
 

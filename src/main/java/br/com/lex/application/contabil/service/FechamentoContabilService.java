@@ -1,8 +1,8 @@
 package br.com.lex.application.contabil.service;
 
 import br.com.lex.application.contabil.dto.AberturaContabil.SaldoPorConta;
-import br.com.lex.application.contabil.dto.Balancete;
 import br.com.lex.application.contabil.dto.Balancete.Conta;
+import br.com.lex.application.contabil.dto.Balancete;
 import br.com.lex.domain.contabil.entity.Empresa;
 import br.com.lex.domain.contabil.entity.ExercicioContabil;
 import br.com.lex.domain.contabil.entity.PeriodoContabil;
@@ -15,8 +15,10 @@ import br.com.lex.domain.contabil.enums.StatusLancamento;
 import br.com.lex.domain.contabil.enums.StatusPeriodo;
 import br.com.lex.domain.contabil.enums.TipoConta;
 import br.com.lex.domain.contabil.enums.TipoPartida;
-import br.com.lex.domain.contabil.repository.ContaContabilRepository;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
 import br.com.lex.domain.contabil.repository.ApropriacaoDepreciacaoRepository;
+import br.com.lex.domain.contabil.repository.ContaContabilRepository;
 import br.com.lex.domain.contabil.repository.ExercicioContabilRepository;
 import br.com.lex.domain.contabil.repository.LancamentoContabilRepository;
 import br.com.lex.domain.contabil.repository.PeriodoContabilRepository;
@@ -64,7 +66,7 @@ public class FechamentoContabilService {
     public PeriodoEncerrado encerrarPeriodo(UUID empresaId, UUID usuarioId, UUID exercicioId, UUID periodoId) {
         validarIsolamento();
         PeriodoContabil periodo = periodos.findByIdAndEmpresaIdAndExercicioId(periodoId, empresaId, exercicioId)
-                .orElseThrow(() -> new IllegalArgumentException("Período não pertence ao exercício da empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Período não pertence ao exercício da empresa."));
         ConsultaContabil.Contexto contexto = consulta.validar(
                 empresaId, usuarioId, exercicioId, periodo.getDataInicio(), periodo.getDataFim());
         em.refresh(periodo, LockModeType.PESSIMISTIC_WRITE);
@@ -72,17 +74,17 @@ public class FechamentoContabilService {
         bloquearAutorizacao(contexto.empresa(), usuarioId);
         validarAberto(contexto.exercicio());
         if (periodo.getStatus() != StatusPeriodo.ABERTO) {
-            throw new IllegalStateException("O período deve estar aberto.");
+            throw new Conflito("O período deve estar aberto.");
         }
         if (periodo.getMes() == 12) {
-            throw new IllegalStateException("Dezembro é reservado para o encerramento anual.");
+            throw new Conflito("Dezembro é reservado para o encerramento anual.");
         }
         escrituracao.validarContinuidade(empresaId, contexto.exercicio());
         validarCalendarioAte(empresaId, exercicioId, periodo.getMes(),
                 "Encerre primeiro os períodos anteriores cadastrados.");
         if (lancamentos.existsByEmpresaIdAndExercicioIdAndPeriodoIdAndStatus(
                 empresaId, exercicioId, periodoId, StatusLancamento.RASCUNHO)) {
-            throw new IllegalStateException("O período possui lançamentos em rascunho.");
+            throw new Conflito("O período possui lançamentos em rascunho.");
         }
         validarDepreciacao(empresaId, periodo.getDataFim());
         Balancete apurado = balancete.emitir(empresaId, usuarioId, exercicioId, periodo.getDataInicio(), periodo.getDataFim());
@@ -99,18 +101,18 @@ public class FechamentoContabilService {
     public ExercicioEncerrado encerrarExercicio(UUID empresaId, UUID usuarioId, UUID exercicioId) {
         validarIsolamento();
         ExercicioContabil origem = exercicios.findByIdAndEmpresaId(exercicioId, empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Exercício não encontrado na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Exercício não encontrado na empresa."));
         ConsultaContabil.Contexto contexto = consulta.validar(
                 empresaId, usuarioId, exercicioId, origem.getDataInicio(), origem.getDataFim());
         if (origem.getAno() == 9999) {
-            throw new IllegalStateException("O próximo exercício está fora do calendário suportado.");
+            throw new Conflito("O próximo exercício está fora do calendário suportado.");
         }
 
         // Use a mesma serialização do cadastro antes de descobrir ou bloquear o sucessor.
         calendario.bloquearOrdemAnual(empresaId);
         List<PeriodoContabil> calendarioOrigem = calendario.bloquearPeriodos(empresaId, exercicioId);
         PeriodoContabil dezembro = calendarioOrigem.stream().filter(p -> p.getMes() == 12).findFirst()
-                .orElseThrow(() -> new IllegalStateException("Cadastre dezembro antes do encerramento anual."));
+                .orElseThrow(() -> new Conflito("Cadastre dezembro antes do encerramento anual."));
         short anoDestino = (short) (origem.getAno() + 1);
         ExercicioContabil destino = exercicios.findByEmpresaIdAndAno(empresaId, anoDestino).orElse(null);
         if (destino != null) {
@@ -124,16 +126,16 @@ public class FechamentoContabilService {
         validarAberto(origem);
         escrituracao.validarContinuidade(empresaId, origem);
         if (dezembro.getStatus() != StatusPeriodo.ABERTO) {
-            throw new IllegalStateException("Encerre os períodos anteriores cadastrados e mantenha dezembro aberto.");
+            throw new Conflito("Encerre os períodos anteriores cadastrados e mantenha dezembro aberto.");
         }
         validarCalendarioAte(empresaId, exercicioId, dezembro.getMes(),
                 "Encerre os períodos anteriores cadastrados e mantenha dezembro aberto.");
         if (lancamentos.existsByEmpresaIdAndExercicioIdAndStatus(empresaId, exercicioId, StatusLancamento.RASCUNHO)) {
-            throw new IllegalStateException("O exercício possui lançamentos em rascunho.");
+            throw new Conflito("O exercício possui lançamentos em rascunho.");
         }
         if (lancamentos.existsByEmpresaIdAndExercicioIdAndOrigemAndStatusIn(empresaId, exercicioId,
                 OrigemLancamento.ENCERRAMENTO, Set.of(StatusLancamento.values()))) {
-            throw new IllegalStateException("O exercício já possui lançamento de encerramento.");
+            throw new Conflito("O exercício já possui lançamento de encerramento.");
         }
         List<PeriodoContabil> calendarioDestino = destino == null ? List.of()
                 : periodos.findAllByEmpresaIdAndExercicioIdOrderByMes(empresaId, destino.getId());
@@ -172,7 +174,7 @@ public class FechamentoContabilService {
         // As operações patrimoniais bloqueiam o calendário antes de alterar o ativo ou apropriar a competência.
         List<String> pendencias = depreciacoes.buscarPendenciasAte(empresaId, dataFinal);
         if (!pendencias.isEmpty()) {
-            throw new IllegalStateException("Depreciação pendente por ativo e competência: " + String.join(", ", pendencias));
+            throw new Conflito("Depreciação pendente por ativo e competência: " + String.join(", ", pendencias));
         }
     }
 
@@ -183,10 +185,10 @@ public class FechamentoContabilService {
         for (short mes = (short) inicio; mes < mesAlvo; mes++) {
             StatusPeriodo estado = calendario.get(mes);
             if (estado == null) {
-                throw new IllegalStateException("O calendário possui lacuna na competência de mês " + mes + ".");
+                throw new Conflito("O calendário possui lacuna na competência de mês " + mes + ".");
             }
             if (estado != StatusPeriodo.ENCERRADO) {
-                throw new IllegalStateException(erroAberto);
+                throw new Conflito(erroAberto);
             }
         }
     }
@@ -203,14 +205,14 @@ public class FechamentoContabilService {
         em.refresh(usuario, LockModeType.PESSIMISTIC_READ);
         if (!usuario.getId().equals(empresa.getUsuario().getId()) || !usuario.isAtivo()
                 || !empresa.isAtiva() || empresa.getArquivadaEm() != null) {
-            throw new IllegalStateException("A autorização para o fechamento foi alterada.");
+            throw new RecursoIndisponivel("A autorização para o fechamento foi alterada.");
         }
         return usuario;
     }
 
     private void validarAberto(ExercicioContabil exercicio) {
         if (exercicio.getStatus() != StatusExercicio.ABERTO) {
-            throw new IllegalStateException("O exercício deve estar aberto.");
+            throw new Conflito("O exercício deve estar aberto.");
         }
     }
 
@@ -222,14 +224,14 @@ public class FechamentoContabilService {
                 || calendario.stream().anyMatch(p -> p.getStatus() != StatusPeriodo.ABERTO)
                 || lancamentos.existsByEmpresaIdAndExercicioIdAndStatusIn(empresaId, destino.getId(),
                         Set.of(StatusLancamento.CONFIRMADO, StatusLancamento.ESTORNADO))) {
-            throw new IllegalStateException("O exercício de destino está incompatível ou já possui escrituração.");
+            throw new Conflito("O exercício de destino está incompatível ou já possui escrituração.");
         }
     }
 
     private void validarEquilibrio(Balancete apurado) {
         Balancete.Equilibrio equilibrio = apurado.equilibrio();
         if (!equilibrio.saldoAnterior() || !equilibrio.movimentos() || !equilibrio.saldoFinal()) {
-            throw new IllegalStateException("A escrituração está desequilibrada no recorte do fechamento.");
+            throw new Conflito("A escrituração está desequilibrada no recorte do fechamento.");
         }
     }
 
@@ -257,11 +259,11 @@ public class FechamentoContabilService {
         if (resultado.signum() != 0) {
             String codigo = resultado.signum() > 0 ? LUCROS_ACUMULADOS_MODELO_V1 : PREJUIZOS_ACUMULADOS_MODELO_V1;
             UUID contaId = contas.buscarContaDoModeloPadrao(empresaId, codigo)
-                    .orElseThrow(() -> new IllegalStateException("Conta patrimonial de resultado ausente no plano: " + codigo));
+                    .orElseThrow(() -> new Conflito("Conta patrimonial de resultado ausente no plano: " + codigo));
             Conta conta = plano.get(contaId);
             if (conta == null || conta.tipo() != TipoConta.ANALITICA || conta.grupo() != GrupoConta.PATRIMONIO_LIQUIDO
                     || conta.contaRedutora() || ClassificacaoDemonstracoes.classificarBP(conta, plano) != ClassificacaoBP.PATRIMONIO_LIQUIDO) {
-                throw new IllegalStateException("Conta patrimonial de resultado incompatível: " + codigo);
+                throw new Conflito("Conta patrimonial de resultado incompatível: " + codigo);
             }
             adicionarPartidas(encerramento, conta, resultado.negate());
             patrimoniais.merge(contaId, resultado.negate(), BigDecimal::add);
@@ -276,7 +278,7 @@ public class FechamentoContabilService {
             return;
         }
         if (!conta.ativa()) {
-            throw new IllegalStateException("Conta inativa com saldo a escriturar no fechamento: " + conta.codigo());
+            throw new Conflito("Conta inativa com saldo a escriturar no fechamento: " + conta.codigo());
         }
         TipoPartida tipo = saldo.signum() > 0 ? TipoPartida.DEBITO : TipoPartida.CREDITO;
         LancamentoContabilService.adicionarSaldoEmPartidas(partidas, conta.id(), tipo, saldo.abs());
@@ -288,7 +290,7 @@ public class FechamentoContabilService {
         if (!ids.isEmpty()) {
             UUID plano = planos.findByEmpresaId(empresaId).orElseThrow().getId();
             if (contas.bloquearContasAptas(plano, ids).size() != ids.size()) {
-                throw new IllegalStateException("As contas do fechamento devem permanecer analíticas e ativas.");
+                throw new Conflito("As contas do fechamento devem permanecer analíticas e ativas.");
             }
         }
     }

@@ -4,8 +4,10 @@ package br.com.lex.domain.contabil.repository;
 import br.com.lex.domain.contabil.entity.LancamentoContabil;
 import br.com.lex.domain.contabil.enums.OrigemLancamento;
 import br.com.lex.domain.contabil.enums.StatusLancamento;
-import org.springframework.data.jpa.repository.JpaRepository;
 import jakarta.persistence.LockModeType;
+import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
@@ -18,6 +20,17 @@ import java.util.UUID;
 
 public interface LancamentoContabilRepository
         extends JpaRepository<LancamentoContabil, UUID> {
+
+    @Query("""
+            select l from LancamentoContabil l
+            where l.empresaId = :empresaId and l.exercicioId = :exercicioId
+              and l.periodoId = coalesce(:periodoId, l.periodoId)
+              and l.status = coalesce(:status, l.status)
+              and l.data between :inicio and :fim
+            order by l.data desc, l.numero desc nulls last, l.id desc
+            """)
+    Slice<LancamentoContabil> listar(UUID empresaId, UUID exercicioId, UUID periodoId,
+                                    StatusLancamento status, LocalDate inicio, LocalDate fim, Pageable pagina);
 
     Optional<LancamentoContabil> findByIdAndEmpresaId(
             UUID id,

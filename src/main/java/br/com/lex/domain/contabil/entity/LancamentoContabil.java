@@ -2,9 +2,10 @@
 package br.com.lex.domain.contabil.entity;
 
 import br.com.lex.domain.contabil.enums.OrigemLancamento;
-import br.com.lex.domain.contabil.enums.StatusLancamento;
 import br.com.lex.domain.contabil.enums.StatusExercicio;
+import br.com.lex.domain.contabil.enums.StatusLancamento;
 import br.com.lex.domain.contabil.enums.StatusPeriodo;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import jakarta.persistence.*;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -169,62 +170,62 @@ public class LancamentoContabil {
             OrigemLancamento origem
     ) {
         if (empresa == null || empresa.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A empresa deve estar persistida."
             );
         }
 
         if (exercicio == null || exercicio.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O exercício deve estar persistido."
             );
         }
 
         if (periodo == null || periodo.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O período deve estar persistido."
             );
         }
 
         if (planoContas == null || planoContas.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O plano de contas deve estar persistido."
             );
         }
 
         if (!empresa.getId().equals(exercicio.getEmpresa().getId())) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O exercício não pertence à empresa informada."
             );
         }
 
         if (!empresa.getId().equals(periodo.getEmpresaId())
                 || !exercicio.getId().equals(periodo.getExercicioId())) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O período não pertence ao exercício e à empresa informados."
             );
         }
 
         if (!empresa.getId().equals(planoContas.getEmpresaId())) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O plano de contas não pertence à empresa informada."
             );
         }
 
         if (data == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A data do lançamento é obrigatória."
             );
         }
 
         if (historico == null || historico.isBlank()) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O histórico do lançamento é obrigatório."
             );
         }
 
         if (origem == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A origem do lançamento é obrigatória."
             );
         }
@@ -256,7 +257,7 @@ public class LancamentoContabil {
             String historico
     ) {
         if (original == null || original.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O lançamento original deve estar persistido."
             );
         }
@@ -268,13 +269,13 @@ public class LancamentoContabil {
         }
 
         if (exercicioDestino == null || exercicioDestino.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O exercício de destino deve estar persistido."
             );
         }
 
         if (periodoDestino == null || periodoDestino.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O período de destino deve estar persistido."
             );
         }
@@ -293,7 +294,7 @@ public class LancamentoContabil {
 
         if (!original.getEmpresa().getId()
                 .equals(exercicioDestino.getEmpresa().getId())) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O exercício de destino não pertence à empresa do lançamento original."
             );
         }
@@ -302,20 +303,20 @@ public class LancamentoContabil {
                 .equals(periodoDestino.getEmpresaId())
                 || !exercicioDestino.getId()
                 .equals(periodoDestino.getExercicioId())) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O período de destino não pertence ao exercício e à empresa informados."
             );
         }
 
         if (data == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A data do estorno é obrigatória."
             );
         }
 
         if (data.isBefore(periodoDestino.getDataInicio())
                 || data.isAfter(periodoDestino.getDataFim())) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A data do estorno deve estar dentro do período de destino."
             );
         }
@@ -349,19 +350,19 @@ public class LancamentoContabil {
         }
 
         if (numero == null || numero <= 0) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O número do lançamento deve ser positivo."
             );
         }
 
         if (confirmadoPor == null || confirmadoPor.getId() == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "O usuário responsável pela confirmação é obrigatório."
             );
         }
 
         if (confirmadoEm == null) {
-            throw new IllegalArgumentException(
+            throw new RegraViolada(
                     "A data e hora da confirmação são obrigatórias."
             );
         }

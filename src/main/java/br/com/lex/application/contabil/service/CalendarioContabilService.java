@@ -2,15 +2,20 @@ package br.com.lex.application.contabil.service;
 
 import br.com.lex.application.contabil.dto.CalendarioContabil.Competencia;
 import br.com.lex.application.contabil.dto.CalendarioContabil.Exercicio;
+import br.com.lex.application.contabil.dto.Pagina;
 import br.com.lex.domain.contabil.entity.Empresa;
 import br.com.lex.domain.contabil.entity.ExercicioContabil;
 import br.com.lex.domain.contabil.entity.PeriodoContabil;
 import br.com.lex.domain.contabil.enums.StatusExercicio;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import br.com.lex.domain.contabil.repository.ExercicioContabilRepository;
 import br.com.lex.domain.contabil.repository.PeriodoContabilRepository;
 import jakarta.persistence.EntityManager;
 import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
+import org.springframework.data.domain.Pageable;
 import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
@@ -41,7 +46,7 @@ public class CalendarioContabilService {
     public Exercicio criarInicial(UUID empresaId, UUID usuarioId, YearMonth inicioEscrituracao) {
         validarInicio(inicioEscrituracao);
         if (bloquearCalendario(empresaId, usuarioId) != null) {
-            throw new IllegalStateException("A empresa já possui exercício contábil.");
+            throw new Conflito("A empresa já possui exercício contábil.");
         }
         Empresa empresa = acesso.bloquearEmpresa(empresaId, usuarioId, LockModeType.PESSIMISTIC_READ);
         acesso.validarEmpresaAtiva(empresa);
@@ -52,19 +57,19 @@ public class CalendarioContabilService {
     public Exercicio criarSucessor(UUID empresaId, UUID usuarioId, int ano) {
         Integer ultimoAno = bloquearCalendario(empresaId, usuarioId);
         if (ultimoAno == null) {
-            throw new IllegalStateException("Cadastre o exercício inicial.");
+            throw new Conflito("Cadastre o exercício inicial.");
         }
         if (ultimoAno == 9999 || ano != ultimoAno + 1) {
-            throw new IllegalArgumentException("Informe o ano imediatamente seguinte, até 9999.");
+            throw new RegraViolada("Informe o ano imediatamente seguinte, até 9999.");
         }
         ExercicioContabil anterior = exercicios.findByEmpresaIdAndAno(empresaId, ultimoAno.shortValue())
                 .orElseThrow();
         if (anterior.getStatus() != StatusExercicio.ABERTO) {
-            throw new IllegalStateException("O último exercício está encerrado sem sucessor constituído.");
+            throw new Conflito("O último exercício está encerrado sem sucessor constituído.");
         }
         if (anterior.getExercicioOrigemId() == null
                 && exercicios.existsByEmpresaIdAndAnoLessThan(empresaId, anterior.getAno())) {
-            throw new IllegalStateException("Conclua a continuidade patrimonial do último exercício.");
+            throw new Conflito("Conclua a continuidade patrimonial do último exercício.");
         }
         Empresa empresa = acesso.bloquearEmpresa(empresaId, usuarioId, LockModeType.PESSIMISTIC_READ);
         acesso.validarEmpresaAtiva(empresa);
@@ -86,7 +91,7 @@ public class CalendarioContabilService {
         Empresa empresa = acesso.bloquearEmpresa(empresaId, usuarioId, LockModeType.PESSIMISTIC_READ);
         acesso.validarEmpresaAtiva(empresa);
         if (exercicio.getStatus() != StatusExercicio.ABERTO) {
-            throw new IllegalStateException("O exercício deve estar aberto.");
+            throw new Conflito("O exercício deve estar aberto.");
         }
 
         Integer primeiroMes = jdbc.queryForObject("select primeiro_mes_escrituracao(?)", Integer.class, exercicioId);
@@ -95,7 +100,7 @@ public class CalendarioContabilService {
         }
         if (inicioEscrituracao.getYear() != exercicio.getAno()
                 || (primeiroMes != null && primeiroMes != inicioEscrituracao.getMonthValue())) {
-            throw new IllegalArgumentException("Informe o início de escrituração aplicável ao exercício.");
+            throw new RegraViolada("Informe o início de escrituração aplicável ao exercício.");
         }
 
         List<PeriodoContabil> completo = completar(exercicio, inicioEscrituracao.getMonthValue(), existentes);
@@ -109,6 +114,12 @@ public class CalendarioContabilService {
         autorizarConsulta(empresaId, usuarioId);
         return exercicios.findAllByEmpresaIdAndAnoBetweenOrderByAno(empresaId, (short) 1900, (short) 9999)
                 .stream().map(CalendarioContabilService::resumo).toList();
+    }
+
+    public Pagina<Exercicio> listarExercicios(UUID empresaId, UUID usuarioId, Pageable pagina) {
+        autorizarConsulta(empresaId, usuarioId);
+        return Pagina.de(exercicios.findAllByEmpresaIdOrderByAno(empresaId, pagina)
+                .map(CalendarioContabilService::resumo));
     }
 
     public Exercicio consultarExercicio(UUID empresaId, UUID usuarioId, UUID exercicioId) {
@@ -126,16 +137,16 @@ public class CalendarioContabilService {
     public Competencia consultarCompetencia(UUID empresaId, UUID usuarioId, UUID exercicioId, UUID periodoId) {
         autorizarConsulta(empresaId, usuarioId);
         if (exercicioId == null || periodoId == null) {
-            throw new IllegalArgumentException("Exercício e competência devem ser informados.");
+            throw new RegraViolada("Exercício e competência devem ser informados.");
         }
         return periodos.findByIdAndEmpresaIdAndExercicioId(periodoId, empresaId, exercicioId)
                 .map(CalendarioContabilService::resumo)
-                .orElseThrow(() -> new IllegalArgumentException("Competência não encontrada no exercício da empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Competência não encontrada no exercício da empresa."));
     }
 
     void validarInicio(YearMonth inicio) {
         if (inicio == null || inicio.getYear() < 1900 || inicio.getYear() > 9999) {
-            throw new IllegalArgumentException("Informe uma competência em ano entre 1900 e 9999.");
+            throw new RegraViolada("Informe uma competência em ano entre 1900 e 9999.");
         }
     }
 

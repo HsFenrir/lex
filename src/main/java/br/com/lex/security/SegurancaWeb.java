@@ -1,28 +1,29 @@
 package br.com.lex.security;
 
+import br.com.lex.api.ApiContabil;
 import br.com.lex.domain.contabil.entity.Usuario;
 import br.com.lex.domain.contabil.repository.UsuarioRepository;
 import br.com.lex.security.AuditoriaAutenticacao.Acao;
 import jakarta.servlet.FilterChain;
-import jakarta.servlet.ServletException;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
+import jakarta.servlet.ServletException;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
 import org.springframework.security.authentication.AuthenticationManager;
-import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.authentication.ProviderManager;
 import org.springframework.security.config.annotation.web.builders.HttpSecurity;
 import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
 import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
 import org.springframework.security.core.context.SecurityContextHolder;
 import org.springframework.security.core.userdetails.UsernameNotFoundException;
 import org.springframework.security.crypto.password.PasswordEncoder;
-import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
 import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
 import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
@@ -33,11 +34,14 @@ import org.springframework.security.web.context.SecurityContextHolderFilter;
 import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
 import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.io.IOException;
 import java.util.List;
+import java.util.Map;
 import java.util.function.LongSupplier;
 
 import static br.com.lex.security.AutenticacaoController.BASE;
@@ -102,20 +106,33 @@ class SegurancaWeb {
     SecurityFilterChain seguranca(HttpSecurity http, HttpSessionSecurityContextRepository contexto,
                                   HttpSessionCsrfTokenRepository csrf, CookieClearingLogoutHandler cookie,
                                   UsuarioRepository usuarios, AuditoriaAutenticacao auditoria,
-                                  LimiteAutenticacao limite, ConfiguracaoLimitesAutenticacao configLimites) throws Exception {
+                                  LimiteAutenticacao limite, ConfiguracaoLimitesAutenticacao configLimites,
+                                  JsonMapper json) throws Exception {
+        var rotasApi = ApiContabil.rotas();
         var logoutPost = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, BASE + "/logout");
         return http
                 .csrf(config -> config.csrfTokenRepository(csrf))
                 .securityContext(config -> config.securityContextRepository(contexto).requireExplicitSave(true))
                 .requestCache(AbstractHttpConfigurer::disable)
                 .exceptionHandling(config -> config
-                        .authenticationEntryPoint((req, res, ex) -> res.setStatus(401))
-                        .accessDeniedHandler((req, res, ex) -> res.setStatus(403)))
+                        .authenticationEntryPoint((req, res, ex) -> {
+                            res.setStatus(401);
+                            if (rotasApi.matches(req)) {
+                                escreverProblema(res, json, "AUTENTICACAO_NECESSARIA", "Entre na sua conta para continuar.");
+                            }
+                        })
+                        .accessDeniedHandler((req, res, ex) -> {
+                            res.setStatus(403);
+                            if (rotasApi.matches(req)) {
+                                escreverProblema(res, json, "ACESSO_PROIBIDO", "Acesso proibido. Verifique a sessão e o token CSRF.");
+                            }
+                        }))
                 .authorizeHttpRequests(acesso -> acesso
                         .requestMatchers(HttpMethod.GET, BASE + "/csrf").permitAll()
                         .requestMatchers(HttpMethod.POST, BASE + "/cadastro", BASE + "/login").permitAll()
                         .requestMatchers(HttpMethod.GET, BASE + "/me").authenticated()
                         .requestMatchers(HttpMethod.POST, BASE + "/logout", BASE + "/senha").authenticated()
+                        .requestMatchers(rotasApi).authenticated()
                         .anyRequest().denyAll())
                 .logout(config -> config
                         .logoutRequestMatcher(request -> logoutPost.matches(request)
@@ -131,6 +148,14 @@ class SegurancaWeb {
                 .addFilterBefore(FiltrosAutenticacao.protegerEntrada(limite, configLimites.corpoMaximoBytes()), CsrfFilter.class)
                 .addFilterAfter(FiltrosAutenticacao.contabilizarAposCsrf(limite), CsrfFilter.class)
                 .build();
+    }
+
+    private static void escreverProblema(HttpServletResponse resposta, JsonMapper json, String codigo, String detalhe)
+            throws IOException {
+        resposta.setContentType(MediaType.APPLICATION_PROBLEM_JSON_VALUE);
+        var problema = Map.of("type", "about:blank", "status", resposta.getStatus(), "code", codigo,
+                "title", resposta.getStatus() == 401 ? "Unauthorized" : "Forbidden", "detail", detalhe);
+        resposta.getOutputStream().write(json.writeValueAsBytes(problema));
     }
 
     private static final class RevalidarSessao extends OncePerRequestFilter {

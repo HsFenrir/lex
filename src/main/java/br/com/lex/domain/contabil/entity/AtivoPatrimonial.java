@@ -1,5 +1,7 @@
 package br.com.lex.domain.contabil.entity;
 
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
 import jakarta.persistence.FetchType;
@@ -137,10 +139,10 @@ public class AtivoPatrimonial {
 
     public void registrarDisponibilidade(LocalDate data) {
         if (dataDisponibilidade != null) {
-            throw new IllegalStateException("A disponibilidade para uso já foi registrada.");
+            throw new Conflito("A disponibilidade para uso já foi registrada.");
         }
         if (data == null || data.isBefore(dataAquisicao)) {
-            throw new IllegalArgumentException("A disponibilidade para uso não pode anteceder a aquisição.");
+            throw new RegraViolada("A disponibilidade para uso não pode anteceder a aquisição.");
         }
         dataDisponibilidade = data;
     }

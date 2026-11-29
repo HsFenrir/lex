@@ -1,11 +1,11 @@
 package br.com.lex.application.contabil.service;
 
 import br.com.lex.application.contabil.dto.AberturaContabil.SaldoPorConta;
-import br.com.lex.application.contabil.dto.AquisicaoAtivo;
 import br.com.lex.application.contabil.dto.ApropriacaoDepreciacao;
+import br.com.lex.application.contabil.dto.AquisicaoAtivo;
 import br.com.lex.application.contabil.dto.FichaAtivo;
-import br.com.lex.application.contabil.dto.SaldoInicialPatrimonial;
 import br.com.lex.application.contabil.dto.ReversaoOperacional;
+import br.com.lex.application.contabil.dto.SaldoInicialPatrimonial;
 import br.com.lex.domain.contabil.entity.AtivoPatrimonial;
 import br.com.lex.domain.contabil.entity.Empresa;
 import br.com.lex.domain.contabil.entity.ExercicioContabil;
@@ -22,11 +22,14 @@ import br.com.lex.domain.contabil.enums.StatusExercicio;
 import br.com.lex.domain.contabil.enums.StatusPeriodo;
 import br.com.lex.domain.contabil.enums.TipoConta;
 import br.com.lex.domain.contabil.enums.TipoPartida;
-import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository;
-import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository.ValoresImportados;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import br.com.lex.domain.contabil.repository.ApropriacaoDepreciacaoRepository;
-import br.com.lex.domain.contabil.repository.ContaContabilRepository;
+import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository.ValoresImportados;
+import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository;
 import br.com.lex.domain.contabil.repository.ContaContabilRepository.ContaDoPlano;
+import br.com.lex.domain.contabil.repository.ContaContabilRepository;
 import br.com.lex.domain.contabil.repository.ExercicioContabilRepository;
 import br.com.lex.domain.contabil.repository.PeriodoContabilRepository;
 import br.com.lex.domain.contabil.repository.PlanoContasRepository;
@@ -77,7 +80,7 @@ public class AtivoPatrimonialService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public FichaAtivo registrarAquisicao(AquisicaoAtivo aquisicao) {
         if (aquisicao == null) {
-            throw new IllegalArgumentException("Informe os dados da aquisição patrimonial.");
+            throw new RegraViolada("Informe os dados da aquisição patrimonial.");
         }
         validarIsolamento();
         UUID empresa = aquisicao.empresaId();
@@ -112,7 +115,7 @@ public class AtivoPatrimonialService {
             ids.add(aquisicao.contaDespesaId());
         }
         if (contas.bloquearContasAptas(plano, ids).size() != ids.size()) {
-            throw new IllegalStateException("Todas as contas do ativo devem ser analíticas e ativas no plano da empresa.");
+            throw new Conflito("Todas as contas do ativo devem ser analíticas e ativas no plano da empresa.");
         }
         LancamentoContabil lancamento = contabilidade.escriturarTecnico(
                 em.getReference(Empresa.class, empresa), em.getReference(Usuario.class, usuario),
@@ -131,7 +134,7 @@ public class AtivoPatrimonialService {
     @Transactional(isolation = Isolation.READ_COMMITTED)
     public List<FichaAtivo> importarSaldoInicial(SaldoInicialPatrimonial saldo) {
         if (saldo == null || saldo.bens().isEmpty()) {
-            throw new IllegalArgumentException("Informe ao menos um bem para a importação patrimonial.");
+            throw new RegraViolada("Informe ao menos um bem para a importação patrimonial.");
         }
         validarIsolamento();
         UUID empresa = saldo.empresaId();
@@ -143,7 +146,7 @@ public class AtivoPatrimonialService {
         var idsContas = new HashSet<UUID>();
         for (AtivoPatrimonial bem : bens) {
             if (!codigos.add(bem.getCodigo())) {
-                throw new IllegalArgumentException("Código patrimonial duplicado no lote: " + bem.getCodigo());
+                throw new RegraViolada("Código patrimonial duplicado no lote: " + bem.getCodigo());
             }
             idsContas.add(bem.getContaPatrimonialId());
             if (bem.isDepreciavel()) {
@@ -152,10 +155,10 @@ public class AtivoPatrimonialService {
             }
         }
         if (ativos.existsByEmpresaIdAndCodigoIn(empresa, codigos)) {
-            throw new IllegalStateException("Já existe um ativo com um dos códigos patrimoniais informados.");
+            throw new Conflito("Já existe um ativo com um dos códigos patrimoniais informados.");
         }
         if (contas.bloquearContasAptas(abertura.getPlanoContasId(), idsContas).size() != idsContas.size()) {
-            throw new IllegalStateException("Todas as contas do ativo devem ser analíticas e ativas no plano da empresa.");
+            throw new Conflito("Todas as contas do ativo devem ser analíticas e ativas no plano da empresa.");
         }
         validarLimitesDaAbertura(abertura, bens);
         return ativos.saveAllAndFlush(bens).stream().map(bem -> {
@@ -168,10 +171,10 @@ public class AtivoPatrimonialService {
                                                     List<ContaDoPlano> estrutura, SaldoInicialPatrimonial.Bem bem) {
         LocalDate dataAbertura = abertura.getData();
         if (bem.dataAquisicao() == null || bem.dataAquisicao().getYear() < 1 || bem.dataAquisicao().isAfter(dataAbertura)) {
-            throw new IllegalArgumentException("A data histórica de aquisição deve ser válida e igual ou anterior à abertura.");
+            throw new RegraViolada("A data histórica de aquisição deve ser válida e igual ou anterior à abertura.");
         }
         if (bem.dataDisponibilidade() != null && bem.dataDisponibilidade().getYear() > 9999) {
-            throw new IllegalArgumentException("A disponibilidade para uso está fora do calendário contábil suportado.");
+            throw new RegraViolada("A disponibilidade para uso está fora do calendário contábil suportado.");
         }
         BigDecimal custo = PartidaContabil.normalizarValor(bem.custoHistorico());
         BigDecimal residual = validarDadosPatrimoniais(bem.dataAquisicao(), bem.dataDisponibilidade(),
@@ -211,12 +214,12 @@ public class AtivoPatrimonialService {
                 ? ChronoUnit.MONTHS.between(YearMonth.from(bem.dataDisponibilidade()), marco) : 0;
         if (consumidos < 0 || consumidos > vidaUtil || consumidos > mesesPossiveis
                 || (bem.mesAberturaJaApropriado() && consumidos == 0)) {
-            throw new IllegalArgumentException("Meses consumidos incompatíveis com a disponibilidade, a abertura ou a vida útil.");
+            throw new RegraViolada("Meses consumidos incompatíveis com a disponibilidade, a abertura ou a vida útil.");
         }
         if (((!bem.depreciavel() || consumidos == 0) && acumulado.signum() > 0)
                 || acumulado.compareTo(base) > 0
                 || (bem.depreciavel() && consumidos == vidaUtil && acumulado.compareTo(base) != 0)) {
-            throw new IllegalArgumentException("Depreciação acumulada incompatível com a base depreciável ou a vida útil consumida.");
+            throw new RegraViolada("Depreciação acumulada incompatível com a base depreciável ou a vida útil consumida.");
         }
         return marco;
     }
@@ -239,7 +242,7 @@ public class AtivoPatrimonialService {
         pedido.forEach((conta, valor) -> {
             BigDecimal disponivel = saldo.getOrDefault(conta, ZERO);
             if (valor.compareTo(disponivel) != 0) {
-                throw new IllegalArgumentException("O lote deve completar o saldo disponível da abertura na conta " + conta
+                throw new RegraViolada("O lote deve completar o saldo disponível da abertura na conta " + conta
                         + " (disponível " + disponivel.toPlainString() + ", solicitado " + valor.toPlainString() + ").");
             }
         });
@@ -252,19 +255,19 @@ public class AtivoPatrimonialService {
         contabilidade.validarAcessoOperacional(empresaId, usuarioId);
         AtivoPatrimonial ativo = buscarAtivo(empresaId, ativoId);
         if (ativo.isImportado()) {
-            throw new IllegalStateException("Uma ficha importada não é uma aquisição regular.");
+            throw new Conflito("Uma ficha importada não é uma aquisição regular.");
         }
         var estorno = contabilidade.prepararEstornoOperacional(empresaId, usuarioId,
                 ativo.getLancamentoAquisicao().getId(), OrigemLancamento.ATIVO, periodoDestinoId, data);
         ativo = bloquearAtivo(empresaId, ativoId);
         if (apropriacoes.listar(empresaId, ativoId).stream()
                 .anyMatch(a -> a.reversao() == null || a.reversao().data().isAfter(data))) {
-            throw new IllegalStateException("O ativo possui apropriação efetiva ou histórico posterior à data solicitada.");
+            throw new Conflito("O ativo possui apropriação efetiva ou histórico posterior à data solicitada.");
         }
         // Uma competência anterior à baixa dos efeitos ainda exigiria depreciação no fechamento.
         YearMonth primeira = ativo.primeiraCompetenciaLex();
         if (primeira != null && ativo.baseInicialLex().signum() > 0 && primeira.atEndOfMonth().isBefore(data)) {
-            throw new IllegalStateException("A reversão deixaria depreciação pendente em competência anterior.");
+            throw new Conflito("A reversão deixaria depreciação pendente em competência anterior.");
         }
         var lancamento = contabilidade.escriturarEstornoOperacional(estorno, historico);
         return contabilidade.auditarEstornoOperacional(empresaId, usuarioId, "ativo_patrimonial",
@@ -281,10 +284,10 @@ public class AtivoPatrimonialService {
                 ativo.vidaUtilInicialLex());
         em.refresh(ativo, LockModeType.PESSIMISTIC_WRITE);
         if (aquisicaoEstornada(ativo)) {
-            throw new IllegalStateException("A aquisição do ativo foi estornada.");
+            throw new Conflito("A aquisição do ativo foi estornada.");
         }
         if (!apropriacoes.listar(empresaId, ativoId).isEmpty()) {
-            throw new IllegalStateException("O ativo já possui competências de depreciação processadas.");
+            throw new Conflito("O ativo já possui competências de depreciação processadas.");
         }
         ativo.registrarDisponibilidade(data);
         ativos.flush();
@@ -327,7 +330,7 @@ public class AtivoPatrimonialService {
 
     private AtivoPatrimonial buscarAtivo(UUID empresaId, UUID ativoId) {
         return ativos.findByIdAndEmpresaId(ativoId, empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Ativo patrimonial não encontrado na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Ativo patrimonial não encontrado na empresa."));
     }
 
     void validarIsolamento() {
@@ -348,7 +351,7 @@ public class AtivoPatrimonialService {
         }
         var primeiro = bens.getFirst();
         if (contas.bloquearContasAptas(primeiro.getPlanoContasId(), ids).size() != ids.size()) {
-            throw new IllegalStateException("As contas da depreciação devem permanecer analíticas e ativas.");
+            throw new Conflito("As contas da depreciação devem permanecer analíticas e ativas.");
         }
         UUID empresa = primeiro.getEmpresaId();
         List<ContaDoPlano> estrutura = contas.buscarEstruturaDoPlano(empresa);
@@ -367,7 +370,7 @@ public class AtivoPatrimonialService {
             return;
         }
         if (data.getYear() > 9999) {
-            throw new IllegalArgumentException("A disponibilidade para uso está fora do calendário contábil suportado.");
+            throw new RegraViolada("A disponibilidade para uso está fora do calendário contábil suportado.");
         }
         // Mesmo uma parcela zero é obrigatória até o acumulado arredondado atingir a base.
         int mesesDevidos = base.signum() == 0 ? 1 : base.subtract(new BigDecimal("0.005"))
@@ -384,32 +387,32 @@ public class AtivoPatrimonialService {
                 empresa, primeiroAnoFuturo, (short) fim.getYear())) {
             em.refresh(exercicio, LockModeType.PESSIMISTIC_READ);
             if (exercicio.getStatus() == StatusExercicio.ENCERRADO) {
-                throw new IllegalStateException("A disponibilidade para uso afeta um exercício encerrado.");
+                throw new Conflito("A disponibilidade para uso afeta um exercício encerrado.");
             }
         }
         if (periodos.existsByEmpresaIdAndStatusAndDataInicioBetween(empresa, StatusPeriodo.ENCERRADO,
                 inicio.atDay(1), fim.atDay(1))) {
-            throw new IllegalStateException("A disponibilidade para uso afeta uma competência encerrada.");
+            throw new Conflito("A disponibilidade para uso afeta uma competência encerrada.");
         }
         if (base.signum() > 0 && periodos.existeLacunaAteUltimoEncerramento(empresa, inicio.atDay(1), fim.atDay(1))) {
-            throw new IllegalStateException("A disponibilidade para uso afeta uma lacuna anterior a uma competência encerrada.");
+            throw new Conflito("A disponibilidade para uso afeta uma lacuna anterior a uma competência encerrada.");
         }
     }
 
     private BigDecimal validarDadosPatrimoniais(LocalDate dataAquisicao, LocalDate disponibilidade, boolean depreciavel,
                                                  Integer vidaUtil, UUID despesa, BigDecimal residual, BigDecimal custo) {
         if (disponibilidade != null && disponibilidade.isBefore(dataAquisicao)) {
-            throw new IllegalArgumentException("A disponibilidade para uso não pode anteceder a aquisição.");
+            throw new RegraViolada("A disponibilidade para uso não pode anteceder a aquisição.");
         }
         if (residual == null || residual.signum() < 0 || residual.compareTo(custo) > 0) {
-            throw new IllegalArgumentException("O valor residual deve estar entre zero e o custo de aquisição.");
+            throw new RegraViolada("O valor residual deve estar entre zero e o custo de aquisição.");
         }
         if (depreciavel) {
             if (vidaUtil == null || vidaUtil <= 0) {
-                throw new IllegalArgumentException("Informe vida útil positiva em meses para o ativo depreciável.");
+                throw new RegraViolada("Informe vida útil positiva em meses para o ativo depreciável.");
             }
         } else if (vidaUtil != null || despesa != null) {
-            throw new IllegalArgumentException("Vida útil e conta de despesa são aplicáveis somente a ativos depreciáveis.");
+            throw new RegraViolada("Vida útil e conta de despesa são aplicáveis somente a ativos depreciáveis.");
         }
         return residual.signum() == 0 ? BigDecimal.ZERO.setScale(2) : PartidaContabil.normalizarValor(residual);
     }
@@ -418,11 +421,11 @@ public class AtivoPatrimonialService {
         UUID contaImobilizado = contas.buscarContaDoModeloPadrao(empresa, IMOBILIZADO)
                 .orElseThrow(() -> new IllegalStateException("Grupo Imobilizado ausente no plano da empresa."));
         ContaDoPlano conta = estrutura.stream().filter(c -> c.getId().equals(contaId))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException("Conta patrimonial não encontrada no plano."));
+                .findFirst().orElseThrow(() -> new RecursoIndisponivel("Conta patrimonial não encontrada no plano."));
         if (!contaImobilizado.equals(conta.getContaPaiId()) || conta.getTipo() != TipoConta.ANALITICA
                 || conta.getGrupo() != GrupoConta.ATIVO || conta.getNatureza() != NaturezaConta.DEVEDORA
                 || conta.getContaRedutora() || conta.getClassificacaoBP() != ClassificacaoBP.ATIVO_NAO_CIRCULANTE) {
-            throw new IllegalArgumentException("A conta patrimonial deve ser analítica devedora do Imobilizado.");
+            throw new RegraViolada("A conta patrimonial deve ser analítica devedora do Imobilizado.");
         }
         if (!depreciavel) {
             validarReferencia(empresa, conta.getId(), List.of(TERRENOS),
@@ -435,13 +438,13 @@ public class AtivoPatrimonialService {
         List<ContaDoPlano> reduzidas = estrutura.stream()
                 .filter(c -> patrimonial.equals(c.getContaReduzidaId())).toList();
         if (reduzidas.size() != 1) {
-            throw new IllegalArgumentException("A conta patrimonial deve possuir uma única redutora de depreciação vinculada.");
+            throw new RegraViolada("A conta patrimonial deve possuir uma única redutora de depreciação vinculada.");
         }
         ContaDoPlano redutora = reduzidas.getFirst();
         if (!redutora.getContaRedutora() || redutora.getGrupo() != GrupoConta.ATIVO
                 || redutora.getNatureza() != NaturezaConta.CREDORA
                 || redutora.getClassificacaoBP() != ClassificacaoBP.ATIVO_NAO_CIRCULANTE) {
-            throw new IllegalArgumentException("Conta redutora de depreciação incompatível com o ativo.");
+            throw new RegraViolada("Conta redutora de depreciação incompatível com o ativo.");
         }
         return redutora.getId();
     }
@@ -450,24 +453,24 @@ public class AtivoPatrimonialService {
         String mensagem = "Informe uma conta de despesa de depreciação compatível com a finalidade do ativo.";
         validarReferencia(empresa, contaId, DESPESAS_DEPRECIACAO, mensagem);
         ContaDoPlano despesa = estrutura.stream().filter(c -> c.getId().equals(contaId))
-                .findFirst().orElseThrow(() -> new IllegalArgumentException(mensagem));
+                .findFirst().orElseThrow(() -> new RegraViolada(mensagem));
         if (despesa.getGrupo() != GrupoConta.DESPESA || despesa.getNatureza() != NaturezaConta.DEVEDORA
                 || despesa.getContaRedutora() || despesa.getClassificacaoDRE() != ClassificacaoDRE.DESPESAS_OPERACIONAIS) {
-            throw new IllegalArgumentException(mensagem);
+            throw new RegraViolada(mensagem);
         }
     }
 
     private void validarReferencia(UUID empresa, UUID selecionada, List<String> referencias, String mensagem) {
         if (selecionada == null || referencias.stream().map(codigo -> contas.buscarContaDoModeloPadrao(empresa, codigo))
                 .noneMatch(id -> id.filter(selecionada::equals).isPresent())) {
-            throw new IllegalArgumentException(mensagem);
+            throw new RegraViolada(mensagem);
         }
     }
 
     private String textoObrigatorio(String valor, int limite, String campo) {
         String texto = Objects.toString(valor, "").trim();
-        if (texto.isBlank() || texto.length() > limite) {
-            throw new IllegalArgumentException(campo + " deve ter entre 1 e " + limite + " caracteres.");
+        if (texto.isBlank() || texto.indexOf(0) >= 0 || texto.length() > limite) {
+            throw new RegraViolada(campo + " deve ter entre 1 e " + limite + " caracteres.");
         }
         return texto;
     }

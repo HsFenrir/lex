@@ -17,14 +17,18 @@ import br.com.lex.domain.contabil.enums.StatusExercicio;
 import br.com.lex.domain.contabil.enums.StatusLancamento;
 import br.com.lex.domain.contabil.enums.StatusPeriodo;
 import br.com.lex.domain.contabil.enums.TipoPartida;
+import br.com.lex.domain.contabil.ErroContabil.Conflito;
+import br.com.lex.domain.contabil.ErroContabil.Invariante;
+import br.com.lex.domain.contabil.ErroContabil.RecursoIndisponivel;
+import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
+import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository;
 import br.com.lex.domain.contabil.repository.ContaContabilRepository;
 import br.com.lex.domain.contabil.repository.EmpresaRepository;
 import br.com.lex.domain.contabil.repository.ExercicioContabilRepository;
 import br.com.lex.domain.contabil.repository.LancamentoContabilRepository;
-import br.com.lex.domain.contabil.repository.AtivoPatrimonialRepository;
 import br.com.lex.domain.contabil.repository.MovimentoEstoqueRepository;
-import br.com.lex.domain.contabil.repository.PartidaContabilRepository;
 import br.com.lex.domain.contabil.repository.PartidaContabilRepository.DadosPartida;
+import br.com.lex.domain.contabil.repository.PartidaContabilRepository;
 import br.com.lex.domain.contabil.repository.PeriodoContabilRepository;
 import br.com.lex.domain.contabil.repository.PlanoContasRepository;
 import br.com.lex.domain.contabil.repository.SequenciaLancamentoRepository;
@@ -68,6 +72,7 @@ public class LancamentoContabilService {
     private final AtivoPatrimonialRepository ativosPatrimoniais;
     private final EntityManager entityManager;
     private final JdbcTemplate jdbc;
+    private final AuditoriaCadastroContabil auditoria;
 
     public LancamentoContabilService(
             UsuarioRepository usuarioRepository,
@@ -81,7 +86,7 @@ public class LancamentoContabilService {
             SequenciaLancamentoRepository sequenciaRepository,
             MovimentoEstoqueRepository movimentosEstoque,
             AtivoPatrimonialRepository ativosPatrimoniais,
-            EntityManager entityManager, JdbcTemplate jdbc
+            EntityManager entityManager, JdbcTemplate jdbc, AuditoriaCadastroContabil auditoria
     ) {
         this.usuarioRepository = usuarioRepository;
         this.empresaRepository = empresaRepository;
@@ -96,6 +101,7 @@ public class LancamentoContabilService {
         this.ativosPatrimoniais = ativosPatrimoniais;
         this.entityManager = entityManager;
         this.jdbc = jdbc;
+        this.auditoria = auditoria;
     }
 
     @Transactional
@@ -121,7 +127,7 @@ public class LancamentoContabilService {
     @Transactional
     public AberturaConfirmada registrarSaldosIniciais(AberturaContabil abertura) {
         if (abertura == null) {
-            throw new IllegalArgumentException("A solicitação de abertura deve ser informada.");
+            throw new RegraViolada("A solicitação de abertura deve ser informada.");
         }
         Usuario usuario = buscarUsuarioAtivo(abertura.usuarioId());
         Empresa empresa = buscarEmpresaAutorizada(abertura.empresaId(), abertura.usuarioId());
@@ -129,7 +135,7 @@ public class LancamentoContabilService {
         PeriodoContabil periodo = buscarPeriodo(empresa.getId(), exercicio.getId(), abertura.periodoId());
         bloquearEValidarDestino(exercicio, periodo, empresa, usuario, abertura.data());
         if (abertura.saldos().size() < 2) {
-            throw new IllegalArgumentException("Informe pelo menos duas contas com saldo.");
+            throw new RegraViolada("Informe pelo menos duas contas com saldo.");
         }
 
         PlanoContas plano = planoContasRepository.findByEmpresaId(empresa.getId())
@@ -141,7 +147,7 @@ public class LancamentoContabilService {
         Set<UUID> contasInformadas = new HashSet<>();
         for (AberturaContabil.SaldoPorConta saldo : abertura.saldos()) {
             if (saldo.contaId() == null || !contasInformadas.add(saldo.contaId())) {
-                throw new IllegalArgumentException("Informe cada conta uma única vez na abertura.");
+                throw new RegraViolada("Informe cada conta uma única vez na abertura.");
             }
             ContaContabil conta = buscarContaDoLancamento(lancamento, saldo.contaId());
             partidaRepository.save(new PartidaContabil(lancamento, conta, saldo.tipo(), saldo.valor(), null));
@@ -167,7 +173,7 @@ public class LancamentoContabilService {
 
     private ContaContabil buscarContaDoLancamento(LancamentoContabil lancamento, UUID contaId) {
         return contaRepository.findByIdAndPlanoContasId(contaId, lancamento.getPlanoContasId())
-                .orElseThrow(() -> new IllegalArgumentException("Conta não encontrada no plano do lançamento."));
+                .orElseThrow(() -> new RecursoIndisponivel("Conta não encontrada no plano do lançamento."));
     }
 
     static void adicionarSaldoEmPartidas(List<AberturaContabil.SaldoPorConta> partidas, UUID contaId,
@@ -201,7 +207,7 @@ public class LancamentoContabilService {
     public void removerPartida(UUID empresaId, UUID usuarioId, UUID lancamentoId, UUID partidaId) {
         LancamentoContabil lancamento = bloquearRascunhoAutorizado(empresaId, usuarioId, lancamentoId);
         PartidaContabil partida = partidaRepository.findByIdAndLancamentoId(partidaId, lancamento.getId())
-                .orElseThrow(() -> new IllegalArgumentException("Partida não encontrada no lançamento."));
+                .orElseThrow(() -> new RecursoIndisponivel("Partida não encontrada no lançamento."));
         partidaRepository.delete(partida);
     }
 
@@ -212,10 +218,10 @@ public class LancamentoContabilService {
         LancamentoContabil lancamento = bloquearLancamentoAtualizado(empresaId, lancamentoId);
         validarRascunho(lancamento, "O lançamento deve estar em rascunho.");
         if (lancamento.getOrigem() == OrigemLancamento.ESTORNO) {
-            throw new IllegalStateException("A confirmação de estorno exige o tratamento do lançamento original.");
+            throw new Conflito("A confirmação de estorno exige o tratamento do lançamento original.");
         }
         if (lancamento.getOrigem() == OrigemLancamento.ENCERRAMENTO) {
-            throw new IllegalStateException("A confirmação técnica deve ocorrer no fechamento anual.");
+            throw new Conflito("A confirmação técnica deve ocorrer no fechamento anual.");
         }
 
         validarConfirmacao(lancamento, empresa, usuario);
@@ -234,7 +240,7 @@ public class LancamentoContabilService {
         validarOriginalConfirmado(original);
         validarOrigemEstornavel(original);
         if (lancamentoRepository.findByEstornoDeIdAndEmpresaId(original.getId(), empresaId).isPresent()) {
-            throw new IllegalStateException("O lançamento original já possui um estorno associado.");
+            throw new Conflito("O lançamento original já possui um estorno associado.");
         }
         validarDataEstorno(original, data);
 
@@ -269,14 +275,14 @@ public class LancamentoContabilService {
         validarOriginalConfirmado(original);
         if (original.getOrigem() != origem
                 || lancamentoRepository.findByEstornoDeIdAndEmpresaId(original.getId(), empresaId).isPresent()) {
-            throw new IllegalStateException("A operação não corresponde à origem esperada ou já possui estorno.");
+            throw new Conflito("A operação não corresponde à origem esperada ou já possui estorno.");
         }
         validarDataEstorno(original, data);
         ExercicioContabil exercicio = buscarExercicio(empresaId, original.getExercicioId());
         PeriodoContabil periodoOriginal = buscarPeriodo(empresaId, exercicio.getId(), original.getPeriodoId());
         PeriodoContabil destino = buscarPeriodo(empresaId, exercicio.getId(), periodoId);
         if (data.isBefore(destino.getDataInicio()) || data.isAfter(destino.getDataFim())) {
-            throw new IllegalArgumentException("A data da reversão deve estar dentro do período de destino.");
+            throw new RegraViolada("A data da reversão deve estar dentro do período de destino.");
         }
         // Os períodos são bloqueados em ordem cronológica antes do exercício e do controle auxiliar.
         entityManager.refresh(periodoOriginal, LockModeType.PESSIMISTIC_READ);
@@ -305,7 +311,7 @@ public class LancamentoContabilService {
         validarOrigemEstornavel(original);
         validarDataEstorno(original, estorno.getData());
         if (!original.getPlanoContasId().equals(estorno.getPlanoContasId())) {
-            throw new IllegalStateException("O estorno deve utilizar o plano de contas do original.");
+            throw new Conflito("O estorno deve utilizar o plano de contas do original.");
         }
 
         List<DadosPartida> partidas = validarConfirmacao(estorno, empresa, usuario);
@@ -316,7 +322,7 @@ public class LancamentoContabilService {
     private void confirmarInversao(LancamentoContabil original, LancamentoContabil estorno, Usuario usuario,
                                     List<DadosPartida> partidas) {
         if (!contarPartidas(buscarPartidas(original), true).equals(contarPartidas(partidas, false))) {
-            throw new IllegalStateException("As partidas do estorno não correspondem à inversão integral do original.");
+            throw new Invariante("As partidas do estorno não correspondem à inversão integral do original.");
         }
         registrarConfirmacao(estorno, usuario);
         original.marcarComoEstornado();
@@ -335,7 +341,7 @@ public class LancamentoContabilService {
     ReversaoOperacional auditarEstornoOperacional(UUID empresaId, UUID usuarioId, String entidade, UUID operacaoId,
                                                  LocalDate data, LancamentoContabil estorno, String historico) {
         if (historico == null || historico.isBlank()) {
-            throw new IllegalArgumentException("Informe o histórico da reversão.");
+            throw new RegraViolada("Informe o histórico da reversão.");
         }
         var reversao = referenciaEstorno(operacaoId, estorno, data, usuarioId);
         jdbc.update("""
@@ -355,31 +361,60 @@ public class LancamentoContabilService {
     }
 
     @Transactional
+    public void cancelarRascunho(UUID empresaId, UUID usuarioId, UUID lancamentoId) {
+        Usuario usuario = buscarUsuarioAtivo(usuarioId);
+        Empresa empresa = buscarEmpresaAutorizada(empresaId, usuarioId);
+        LancamentoContabil lancamento = bloquearLancamentoAtualizado(empresaId, lancamentoId);
+        bloquearEValidarAutorizacao(empresa, usuario);
+
+        validarRascunho(lancamento, "Somente rascunhos podem ser cancelados.");
+        if (lancamento.getOrigem() != OrigemLancamento.MANUAL || lancamento.getNumero() != null
+                || lancamento.getConfirmadoEm() != null || lancamento.getConfirmadoPor() != null) {
+            throw new Conflito("Somente rascunhos manuais sem confirmação podem ser cancelados neste fluxo.");
+        }
+
+        List<PartidaContabil> partidas = partidaRepository.findAllByLancamentoIdOrderByIdAsc(lancamentoId);
+        var anterior = Map.of("exercicioId", lancamento.getExercicioId(), "periodoId", lancamento.getPeriodoId(),
+                "dataContabil", lancamento.getData(), "quantidadePartidas", partidas.size(),
+                "partidas", partidas.stream().map(partida -> Map.of("id", partida.getId(),
+                        "contaId", partida.getContaContabilId(), "tipo", partida.getTipo(),
+                        "valor", partida.getValor())).toList());
+
+        excluirRascunho(lancamento, partidas);
+        auditoria.registrar(empresaId, usuarioId, "LANCAMENTO_CONTABIL", lancamentoId,
+                "CANCELAR_RASCUNHO_MANUAL", anterior, null);
+    }
+
+    @Transactional
     public void cancelarRascunhoEstorno(UUID empresaId, UUID usuarioId, UUID estornoId) {
         Usuario usuario = buscarUsuarioAtivo(usuarioId);
         Empresa empresa = buscarEmpresaAutorizada(empresaId, usuarioId);
         LancamentoContabil estorno = bloquearEstorno(empresaId, estornoId).estorno();
         bloquearEValidarAutorizacao(empresa, usuario);
 
-        partidaRepository.deleteAll(partidaRepository.findAllByLancamentoIdOrderByIdAsc(estorno.getId()));
+        excluirRascunho(estorno, partidaRepository.findAllByLancamentoIdOrderByIdAsc(estorno.getId()));
+    }
+
+    private void excluirRascunho(LancamentoContabil lancamento, List<PartidaContabil> partidas) {
+        partidaRepository.deleteAll(partidas);
         partidaRepository.flush();
-        lancamentoRepository.delete(estorno);
+        lancamentoRepository.delete(lancamento);
         lancamentoRepository.flush();
     }
 
     private EstornoBloqueado bloquearEstorno(UUID empresaId, UUID estornoId) {
         LancamentoContabil referencia = lancamentoRepository.findByIdAndEmpresaId(estornoId, empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Lançamento não encontrado na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Lançamento não encontrado na empresa."));
         UUID originalId = referencia.getEstornoDeId();
         if (referencia.getOrigem() != OrigemLancamento.ESTORNO || originalId == null) {
-            throw new IllegalArgumentException("O lançamento informado não é um estorno.");
+            throw new RegraViolada("O lançamento informado não é um estorno.");
         }
 
         // Criação, confirmação e cancelamento serializam a reserva pelo original primeiro.
         LancamentoContabil original = bloquearLancamentoAtualizado(empresaId, originalId);
         LancamentoContabil estorno = bloquearLancamentoAtualizado(empresaId, estornoId);
         if (estorno.getOrigem() != OrigemLancamento.ESTORNO || !originalId.equals(estorno.getEstornoDeId())) {
-            throw new IllegalStateException("O vínculo do estorno foi alterado.");
+            throw new Conflito("O vínculo do estorno foi alterado.");
         }
         validarRascunho(estorno, "O estorno deve estar em rascunho.");
         validarOriginalConfirmado(original);
@@ -388,7 +423,7 @@ public class LancamentoContabilService {
 
     private void validarOriginalConfirmado(LancamentoContabil original) {
         if (original.getStatus() != StatusLancamento.CONFIRMADO) {
-            throw new IllegalStateException("O lançamento original deve estar confirmado.");
+            throw new Conflito("O lançamento original deve estar confirmado.");
         }
     }
 
@@ -398,24 +433,24 @@ public class LancamentoContabilService {
             case ABERTURA -> {
                 ExercicioContabil exercicio = buscarExercicio(original.getEmpresaId(), original.getExercicioId());
                 if (exercicio.getExercicioOrigemId() != null) {
-                    throw new IllegalStateException("A abertura automatizada não pode ser estornada pelo fluxo genérico.");
+                    throw new Conflito("A abertura automatizada não pode ser estornada pelo fluxo genérico.");
                 }
                 if (movimentosEstoque.existeVinculado(original.getEmpresaId(), original.getId())) {
-                    throw new IllegalStateException("A abertura vinculada a lotes iniciais exige reversão pelo módulo de estoque.");
+                    throw new Conflito("A abertura vinculada a lotes iniciais exige reversão pelo módulo de estoque.");
                 }
                 if (ativosPatrimoniais.existsByEmpresaIdAndLancamentoAberturaId(original.getEmpresaId(), original.getId())) {
-                    throw new IllegalStateException("A abertura vinculada a fichas importadas exige reversão pelo módulo patrimonial.");
+                    throw new Conflito("A abertura vinculada a fichas importadas exige reversão pelo módulo patrimonial.");
                 }
             }
-            case ESTORNO -> throw new IllegalStateException("Um lançamento de estorno não pode ser estornado.");
-            case ENCERRAMENTO -> throw new IllegalStateException("Um lançamento de encerramento não pode ser estornado.");
-            default -> throw new IllegalStateException("O lançamento exige reversão pelo módulo de origem.");
+            case ESTORNO -> throw new Conflito("Um lançamento de estorno não pode ser estornado.");
+            case ENCERRAMENTO -> throw new Conflito("Um lançamento de encerramento não pode ser estornado.");
+            default -> throw new Conflito("O lançamento exige reversão pelo módulo de origem.");
         }
     }
 
     private void validarDataEstorno(LancamentoContabil original, LocalDate data) {
         if (data == null || data.isBefore(original.getData())) {
-            throw new IllegalArgumentException("A data do estorno deve ser igual ou posterior à data do original.");
+            throw new RegraViolada("A data do estorno deve ser igual ou posterior à data do original.");
         }
     }
 
@@ -456,7 +491,7 @@ public class LancamentoContabilService {
     void validarContinuidade(UUID empresaId, ExercicioContabil exercicio) {
         if (exercicio.getExercicioOrigemId() == null
                 && exercicioRepository.existsByEmpresaIdAndAnoLessThan(empresaId, exercicio.getAno())) {
-            throw new IllegalStateException("Conclua o fechamento e a continuidade do exercício anterior antes de confirmar.");
+            throw new Conflito("Conclua o fechamento e a continuidade do exercício anterior antes de confirmar.");
         }
     }
 
@@ -477,17 +512,17 @@ public class LancamentoContabilService {
         Empresa empresa = buscarEmpresaAutorizada(empresaId, usuarioId);
         LancamentoContabil abertura = bloquearLancamentoAtualizado(empresaId, aberturaId);
         if (abertura.getOrigem() != OrigemLancamento.ABERTURA || abertura.getStatus() != StatusLancamento.CONFIRMADO) {
-            throw new IllegalStateException("Informe uma abertura de migração confirmada.");
+            throw new Conflito("Informe uma abertura de migração confirmada.");
         }
         ExercicioContabil exercicio = buscarExercicio(empresaId, abertura.getExercicioId());
         PeriodoContabil periodo = buscarPeriodo(empresaId, exercicio.getId(), abertura.getPeriodoId());
         bloquearEValidarDestino(exercicio, periodo, empresa, usuario, abertura.getData(), bloqueioExercicio);
         if (exercicio.getExercicioOrigemId() != null
                 || exercicioRepository.existsByEmpresaIdAndAnoLessThan(empresaId, exercicio.getAno())) {
-            throw new IllegalStateException("A importação exige a abertura do primeiro exercício da empresa.");
+            throw new Conflito("A importação exige a abertura do primeiro exercício da empresa.");
         }
         if (lancamentoRepository.findByEstornoDeIdAndEmpresaId(aberturaId, empresaId).isPresent()) {
-            throw new IllegalStateException("Cancele o rascunho de estorno da abertura antes da importação.");
+            throw new Conflito("Cancele o rascunho de estorno da abertura antes da importação.");
         }
         return abertura;
     }
@@ -532,17 +567,17 @@ public class LancamentoContabilService {
         entityManager.refresh(usuario, LockModeType.PESSIMISTIC_READ);
         validarUsuarioAtivo(usuario);
         if (!empresa.getUsuario().getId().equals(usuario.getId())) {
-            throw new IllegalArgumentException("Empresa não encontrada ou não pertence ao usuário.");
+            throw new RecursoIndisponivel("Empresa não encontrada ou não pertence ao usuário.");
         }
         validarEmpresaAtiva(empresa);
     }
 
     private void registrarConfirmacao(LancamentoContabil lancamento, Usuario usuario) {
         long numero = sequenciaRepository.alocarNumero(lancamento.getEmpresaId(), lancamento.getExercicioId())
-                .orElseThrow(() -> new IllegalStateException("A numeração contábil do exercício atingiu o limite."));
+                .orElseThrow(() -> new Conflito("A numeração contábil do exercício atingiu o limite."));
         // A mesma sequência de todas as confirmações decide qual operação escritura primeiro.
         if (lancamento.getOrigem() == OrigemLancamento.ABERTURA && numero != 1L) {
-            throw new IllegalStateException("A abertura deve ser o primeiro lançamento escriturado no exercício.");
+            throw new Conflito("A abertura deve ser o primeiro lançamento escriturado no exercício.");
         }
         validarLimiteDaAbertura(lancamento);
         lancamento.confirmar(numero, usuario, OffsetDateTime.now());
@@ -561,7 +596,7 @@ public class LancamentoContabilService {
             BigDecimal importado = movimentosEstoque.somarValorImportadoAte(empresaId, data);
             BigDecimal pendente = ConciliacaoOperacionalService.saldoPendenteDeImportacao(abertura, importado);
             if (pendente.signum() > 0) {
-                throw new IllegalStateException("Saldo inicial de Mercadorias pendente de importação: "
+                throw new Conflito("Saldo inicial de Mercadorias pendente de importação: "
                         + pendente.toPlainString() + ". Importe os lotes da abertura antes de comprar ou vender.");
             }
         }
@@ -581,27 +616,27 @@ public class LancamentoContabilService {
         lancamentoRepository.buscarDataAberturaMigracao(empresaId, exercicioId)
                 .filter(dataContabil::isBefore)
                 .ifPresent(data -> {
-                    throw new IllegalStateException("A data contábil não pode ser anterior à abertura de migração em " + data + ".");
+                    throw new Conflito("A data contábil não pode ser anterior à abertura de migração em " + data + ".");
                 });
     }
 
     private void validarPoliticaAbertura(UUID empresaId, ExercicioContabil exercicio) {
         if (exercicioRepository.existsByEmpresaIdAndAnoLessThan(empresaId, exercicio.getAno())) {
-            throw new IllegalStateException("A abertura manual é permitida apenas no primeiro exercício da empresa.");
+            throw new Conflito("A abertura manual é permitida apenas no primeiro exercício da empresa.");
         }
         if (lancamentoRepository.existsByEmpresaIdAndExercicioIdAndStatusIn(
                 empresaId, exercicio.getId(), STATUS_ESCRITURADOS)) {
             if (lancamentoRepository.existsByEmpresaIdAndExercicioIdAndOrigemAndStatusIn(
                     empresaId, exercicio.getId(), OrigemLancamento.ABERTURA, STATUS_ESCRITURADOS)) {
-                throw new IllegalStateException("O exercício já possui abertura escriturada, ainda que estornada.");
+                throw new Conflito("O exercício já possui abertura escriturada, ainda que estornada.");
             }
-            throw new IllegalStateException("O exercício já possui movimentos escriturados.");
+            throw new Conflito("O exercício já possui movimentos escriturados.");
         }
     }
 
     private void validarPartidasParaConfirmacao(LancamentoContabil lancamento, List<DadosPartida> partidas) {
         if (partidas.size() < 2) {
-            throw new IllegalStateException("Um lançamento deve possuir pelo menos duas partidas para confirmação.");
+            throw new Invariante("Um lançamento deve possuir pelo menos duas partidas para confirmação.");
         }
         Set<UUID> contas = new HashSet<>();
         BigDecimal debitos = BigDecimal.ZERO;
@@ -615,41 +650,41 @@ public class LancamentoContabilService {
             }
         }
         if (debitos.compareTo(creditos) != 0) {
-            throw new IllegalStateException("Os totais de débito e crédito devem ser iguais.");
+            throw new Invariante("Os totais de débito e crédito devem ser iguais.");
         }
         if (contaRepository.bloquearContasAptas(lancamento.getPlanoContasId(), contas).size() != contas.size()) {
-            throw new IllegalStateException("Todas as contas devem ser analíticas, ativas e do plano do lançamento.");
+            throw new Invariante("Todas as contas devem ser analíticas, ativas e do plano do lançamento.");
         }
     }
 
     private void validarCalendario(ExercicioContabil exercicio, PeriodoContabil periodo, LocalDate data) {
         if (exercicio.getStatus() != StatusExercicio.ABERTO) {
-            throw new IllegalStateException("O exercício deve estar aberto.");
+            throw new Conflito("O exercício deve estar aberto.");
         }
         if (periodo.getStatus() != StatusPeriodo.ABERTO) {
-            throw new IllegalStateException("O período deve estar aberto.");
+            throw new Conflito("O período deve estar aberto.");
         }
         if (data == null || data.isBefore(periodo.getDataInicio()) || data.isAfter(periodo.getDataFim())) {
-            throw new IllegalArgumentException("A data do lançamento deve estar dentro do período.");
+            throw new RegraViolada("A data do lançamento deve estar dentro do período.");
         }
     }
 
     private ExercicioContabil buscarExercicio(UUID empresaId, UUID exercicioId) {
         return exercicioRepository.findByIdAndEmpresaId(exercicioId, empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Exercício não encontrado na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Exercício não encontrado na empresa."));
     }
 
     private PeriodoContabil buscarPeriodo(UUID empresaId, UUID exercicioId, UUID periodoId) {
         return periodoRepository.findByIdAndEmpresaIdAndExercicioId(periodoId, empresaId, exercicioId)
-                .orElseThrow(() -> new IllegalArgumentException("Período não encontrado no exercício da empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Período não encontrado no exercício da empresa."));
     }
 
     private Usuario buscarUsuarioAtivo(UUID usuarioId) {
         if (usuarioId == null) {
-            throw new IllegalArgumentException("O usuário deve ser informado.");
+            throw new RegraViolada("O usuário deve ser informado.");
         }
         Usuario usuario = usuarioRepository.findById(usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException("Usuário não encontrado."));
+                .orElseThrow(() -> new RegraViolada("Usuário não encontrado."));
         validarUsuarioAtivo(usuario);
         return usuario;
     }
@@ -662,14 +697,14 @@ public class LancamentoContabilService {
 
     private Empresa buscarEmpresaAutorizada(UUID empresaId, UUID usuarioId) {
         Empresa empresa = empresaRepository.findByIdAndUsuarioId(empresaId, usuarioId)
-                .orElseThrow(() -> new IllegalArgumentException("Empresa não encontrada ou não pertence ao usuário."));
+                .orElseThrow(() -> new RecursoIndisponivel("Empresa não encontrada ou não pertence ao usuário."));
         validarEmpresaAtiva(empresa);
         return empresa;
     }
 
     private void validarEmpresaAtiva(Empresa empresa) {
         if (!empresa.isAtiva() || empresa.getArquivadaEm() != null) {
-            throw new IllegalStateException("A empresa deve estar ativa e não arquivada.");
+            throw new Conflito("A empresa deve estar ativa e não arquivada.");
         }
     }
 
@@ -680,10 +715,10 @@ public class LancamentoContabilService {
         bloquearEValidarAutorizacao(empresa, usuario);
         validarRascunho(lancamento, "Somente lançamentos em rascunho podem ter partidas alteradas.");
         if (lancamento.getOrigem() == OrigemLancamento.ESTORNO) {
-            throw new IllegalStateException("As partidas de um estorno são geradas automaticamente.");
+            throw new Conflito("As partidas de um estorno são geradas automaticamente.");
         }
         if (lancamento.getOrigem() == OrigemLancamento.ENCERRAMENTO) {
-            throw new IllegalStateException("As partidas do encerramento são geradas automaticamente.");
+            throw new Conflito("As partidas do encerramento são geradas automaticamente.");
         }
         return lancamento;
     }
@@ -697,12 +732,12 @@ public class LancamentoContabilService {
 
     private LancamentoContabil buscarParaAlteracao(UUID empresaId, UUID lancamentoId) {
         return lancamentoRepository.buscarParaAlteracao(lancamentoId, empresaId)
-                .orElseThrow(() -> new IllegalArgumentException("Lançamento não encontrado na empresa."));
+                .orElseThrow(() -> new RecursoIndisponivel("Lançamento não encontrado na empresa."));
     }
 
     private void validarRascunho(LancamentoContabil lancamento, String mensagem) {
         if (lancamento.getStatus() != StatusLancamento.RASCUNHO) {
-            throw new IllegalStateException(mensagem);
+            throw new Conflito(mensagem);
         }
     }
 

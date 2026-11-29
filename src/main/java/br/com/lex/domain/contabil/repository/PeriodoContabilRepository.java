@@ -38,6 +38,8 @@ public interface PeriodoContabilRepository
     boolean existeLacunaAteUltimoEncerramento(@Param("empresaId") UUID empresaId,
                                              @Param("inicio") LocalDate inicio, @Param("fim") LocalDate fim);
 
+    boolean existsByIdAndEmpresaIdAndExercicioId(UUID id, UUID empresaId, UUID exercicioId);
+
     Optional<PeriodoContabil> findByIdAndEmpresaIdAndExercicioId(
             UUID id,
             UUID empresaId,
