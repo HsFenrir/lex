@@ -43,4 +43,8 @@ public class Usuario {
         this.email = email;
         this.senhaHash = senhaHash;
     }
+
+    public void substituirSenhaHash(String novoHash) {
+        this.senhaHash = novoHash;
+    }
 }

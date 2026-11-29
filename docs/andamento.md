@@ -1,10 +1,10 @@
 # LEX — Andamento e passagem de contexto
 
-Atualização em 28/11/2026, após a conclusão técnica do incremento 10A de gerenciamento empresarial e calendário contábil. Apresentação em 30/11/2026.
+Atualização em 28/11/2026, após a validação do incremento 10B de autenticação e segurança. Apresentação em 30/11/2026.
 
 ## 1. Base verificada
 
-- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d` e o 9B em `f2856b1`. Na revisão final do 10A, `HEAD` e a referência local `origin/main` apontavam para `f2856b1`. O 10A foi validado na árvore de trabalho e está apto para commit. A publicação depende de commit e push.
+- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1` e o 10A em `0e0fabe`. Na revisão definitiva do 10B, `HEAD` e a referência local `origin/main` apontavam para `0e0fabe`. O 10B foi validado na árvore de trabalho e está apto para commit. A publicação depende de commit e push.
 - O 6E foi concluído e publicado em `d2ca25a`, com a estratégia de contingência frontend e os atributos para arquivos binários. O 7A foi concluído e publicado em `23ed409`, com a estrutura de estoque PEPS e a V8. Na revisão do 7B, `HEAD` e a referência local `origin/main` apontavam para `23ed409`. O 7B foi concluído e validado na árvore de trabalho.
 - O 7B foi publicado em `a98a22e`, checkpoint de `HEAD` e da referência local `origin/main` na revisão do 8A. O 8A foi concluído e validado na árvore de trabalho, com aquisição patrimonial integrada e schema V9.
 - O 8A foi publicado em `b7684c4` (`feat: implement asset management and acquisition accounting`), checkpoint da revisão do 8B.
@@ -15,6 +15,8 @@ Atualização em 28/11/2026, após a conclusão técnica do incremento 10A de ge
 - No incremento 6, foram compiladas 50 fontes principais e 15 fontes de teste. Flyway V1–V7 validado, schema `public` na V7 e Hibernate em `ddl-auto: validate`.
 
 ## 2. Evidência de regressão
+
+No 10B, a execução de `.\scripts\test.ps1` pelo desenvolvedor terminou em 28/11/2026 às 21:40:51 (UTC−03:00), em 05:21 min, com `BUILD SUCCESS`. Os 20 relatórios Surefire confirmam **231 testes aprovados, zero falhas, erros ou ignorados**. São 212 testes anteriores e 19 do 10B, com 16 em `AutenticacaoWebTest` e três em `LimiteAutenticacaoTest`. Os nomes dos casos coincidem com as fontes. As 86 fontes principais e as 21 fontes de teste precedem as classes compiladas entre 21:35:39 e 21:35:50. Os relatórios foram gerados entre 21:36:31 e 21:40:51. A execução usou PostgreSQL 18.4 no banco `lex_test`, com schema V15. A revisão reaproveitou a execução integral.
 
 No 10A, a execução de `.\scripts\test.ps1` pelo desenvolvedor terminou em 28/11/2026 às 01:56:13 (UTC−03:00), em 03:13 min, com `BUILD SUCCESS`. Os 18 relatórios Surefire confirmam **212 testes aprovados, zero falhas, erros ou ignorados**. As 17 classes anteriores somam 204 testes e `GerenciamentoContabilServiceTest` passou nos oito casos declarados na fonte. As 76 fontes principais e as 19 fontes de teste precedem as classes compiladas entre 01:53:13 e 01:53:32. Os relatórios foram gerados entre 01:54:12 e 01:56:13. A execução usou PostgreSQL 18.4 no banco `lex_test`, com 15 migrations validadas e schema público na V15. A revisão manteve a execução original como evidência.
 
@@ -79,7 +81,7 @@ Na validação do incremento 1, em 25/11 às 01:46:32 (UTC−03:00), `.\mvnw.cmd
 
 | Área | Estado |
 |---|---|
-| Usuário, empresa, auditoria | Titularidade validada nos serviços. Fechamento, continuidade, compras, vendas e aquisições patrimoniais têm auditoria localizada. Autenticação e auditoria geral seguem pendentes. |
+| Usuário, empresa, auditoria | Autenticação por sessão, cadastro, troca de senha e auditoria de segurança validados. Os serviços verificam a titularidade empresarial. A consulta de auditoria permanece pendente. |
 | Plano de contas | Modelo, contas, serviço e repositórios existentes; testes aprovados. |
 | Exercício/período | Entidades, repositórios e constraints existentes. |
 | Lançamento/partida | Entidades e repositórios, mapeamentos compostos e testes de persistência aprovados. |
@@ -93,7 +95,7 @@ Na validação do incremento 1, em 25/11 às 01:46:32 (UTC−03:00), `.\mvnw.cmd
 | Fechamento e continuidade | Fechamentos mensal e anual verificam depreciação, conciliação operacional e integralização da abertura. A continuidade transporta os saldos e mantém os vínculos operacionais originais. |
 | Estoque PEPS | Cadastro, consultas, importação inicial, compras, vendas e estorno da última movimentação efetiva. Compras e vendas aguardam a integralização da abertura. |
 | Controle patrimonial | Aquisição, disponibilidade, importação, depreciação individual e coletiva e histórico auditável. Aquisições regulares e a última apropriação efetiva podem ser estornadas conforme as regras do 9B. |
-| API/frontend | Spring MVC e Thymeleaf como dependências. Controllers, autenticação e telas pendentes. O 6D planejou 36 rotas HTTP, com 16 serviços disponíveis e 20 operações dependentes de implementação adicional. |
+| API/frontend | Spring MVC e Thymeleaf como dependências. Seis rotas de autenticação implementadas. Controllers contábeis e telas permanecem planejados. |
 
 ### Arquivos e contratos do incremento 1
 
@@ -307,6 +309,13 @@ Os testes do 7A usam partidas de fixture para satisfazer o vínculo obrigatório
 - O calendário usa o bloqueio transacional por empresa da V12. A complementação e o fechamento anual adquirem esse bloqueio antes das competências em ordem cronológica e dos exercícios. A cópia concorrente do plano é serializada na empresa e protegida pela unicidade do plano. Os testes concorrentes confirmaram uma única criação inicial e uma única complementação efetiva. As migrations V1–V15 são idênticas às do checkpoint.
 - O arquivamento registra motivo, responsável e data. A reativação exige o titular ativo e uma empresa arquivada. O titular mantém acesso ao cadastro, ao plano e ao calendário, com o histórico preservado. A edição cadastral e os fluxos contábeis exigem empresa ativa. A emissão de Diário, Razão, Balancete, BP e DRE também exige empresa ativa, inclusive para datas históricas. Em rotinas legadas que validam a situação apenas na entrada, como a alteração de partidas em rascunho e a manutenção do catálogo de estoque, uma operação já autorizada pode concorrer com o arquivamento.
 
+### Contratos e garantias do incremento 10B
+
+- O Spring Security 7.1.2 fornece autenticação por sessão nas seis rotas sob `/api/v1/auth`. Login rotaciona o identificador e renova o CSRF. Logout invalida sessão e cookie. A troca de senha exige a senha atual, encerra a sessão corrente e invalida as demais no próximo uso. O cookie `LEXSESSION` usa `HttpOnly`, `Secure` por padrão, `SameSite=Lax` e expira após 30 minutos de inatividade.
+- `IdentidadeAutenticada.atual()` obtém a identidade do contexto de segurança. Os serviços continuam verificando a titularidade da empresa. O login compara a senha pelo Spring Security e revalida a atividade do usuário e a versão da credencial nas requisições autenticadas. Senhas novas usam PBKDF2-HMAC-SHA256 com 600 mil iterações e salt de 16 bytes. O bcrypt legado aceita custos de 4 a 14 e entradas até 72 bytes.
+- A auditoria registra cadastro, login aceito ou rejeitado, logout e troca de senha sem credenciais, tokens ou IDs de sessão. Cadastro e troca de senha gravam os eventos na transação da alteração. A revisão confirmou que V1–V15 coincidem com `0e0fabe`.
+- As correções separam volume bruto, cotas por IP e rota e falhas individuais por e-mail normalizado e IP. O teste funcional confirmou 30 cadastros e 30 logins com o mesmo IP na mesma janela. Os três fluxos com hashing compartilham quatro vagas por instância, e a leitura do corpo dos POSTs de autenticação é limitada a 16 KiB. A capacidade real da hospedagem ainda precisa ser aferida. [Contratos HTTP, parâmetros e implantação](integracao-web.md).
+
 ## 4. Ambiente de execução
 
 | Perfil | JDBC | Role | Variáveis |
@@ -333,7 +342,7 @@ O modo padrão do script foi validado nas suítes de 68, 87, 92, 97, 105, 110, 1
 
 ## 5. Próxima etapa e contingência frontend — 28/11/2026
 
-O 10A está tecnicamente concluído na árvore de trabalho. A próxima etapa prevista é o 10B, autenticação e segurança.
+O 10B está tecnicamente concluído na árvore de trabalho. A próxima etapa prevista é o 10C, auditoria consultável e Livro Razão integral.
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
@@ -350,13 +359,13 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 - Implementar uma operação autorizada, transacional e auditável para cancelar ou excluir rascunhos manuais.
 - Definir a regularização de contas inativas com saldos relevantes antes de encerrar ou transportar seus valores.
 - Implementar a auditoria geral dos fluxos. Os eventos do fechamento, da continuidade, das compras, das vendas e das aquisições patrimoniais já são registrados localmente.
-- Concluir API, autenticação, interface web, PDFs, implantação e manual e executar a validação ponta a ponta.
+- Concluir os endpoints contábeis, a interface web, os PDFs, a implantação e o manual e executar a validação ponta a ponta.
 - A correção após estorno da abertura deve permanecer possível por meio de lançamentos contábeis apropriados e rastreáveis.
 - A continuidade patrimonial deve distinguir a abertura manual de migração da abertura automatizada de exercícios subsequentes, evitando duplicidade entre o transporte e os lançamentos de abertura.
 - P0: entregar link e manual. O enunciado confirma Diário, Razão, Balance (Balancete no planejamento), BP, DRE e os módulos de estoque, ativos e depreciação. Ver [requisitos-academicos.md](requisitos-academicos.md) para orientações de aula, PDFs e a ressalva do modelo de DRE.
 - A exportação em PDF deverá contemplar o Livro Razão integral, além da emissão individual por conta disponível no serviço atual.
 - O projeto adotará um modelo próprio de DRE, conforme a decisão já registrada. A implementação pode avançar enquanto permanece a ressalva acadêmica sobre a disponibilidade do modelo do professor e eventuais diferenças de formato. [Requisitos acadêmicos](requisitos-academicos.md).
-- P1: integrar autenticação e utilização efetiva da auditoria e ampliar a cobertura de isolamento para os próximos fluxos. Avaliar proteção adicional contra destino errado antes do contexto Spring.
+- P1: integrar o frontend às rotas autenticadas, disponibilizar a consulta de auditoria e ampliar a cobertura de isolamento nos próximos fluxos. Avaliar proteção adicional contra destino errado antes do contexto Spring.
 - P1: um contador legado defasado pode colidir com número já utilizado. A restrição de unicidade rejeita a confirmação e a transação reverte a alocação. A reconciliação de dados legados permanece pendente caso a divergência seja encontrada.
 - P1 segurança: fallbacks antigos de credenciais foram removidos, mas valores anteriores podem persistir no histórico Git. Classificar e rotacionar se reais; remoção do arquivo atual não elimina exposição histórica. Não reescrever histórico sem aprovação.
 - P2: avisos de repositórios Maven (timeouts/401), agente dinâmico Mockito, templates Thymeleaf ausentes; não bloqueiam checkpoint. Rever quando pertinente, sem ampliar escopo.
@@ -387,5 +396,7 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 
 - 28/11 — 9A concluído na árvore de trabalho com conciliação operacional, importações, proteção dos fechamentos e integralização inicial de Mercadorias. Suíte integral com 196 testes aprovados e schema V14.
 - 28/11 — 9A publicado em `bc0ef2d`. 9B concluído na árvore de trabalho com reversões operacionais de estoque, aquisição e depreciação, conciliação por data e auditoria. Suíte integral com 204 aprovados e schema V15.
+
+- 28/11 — 10A publicado em `0e0fabe`. O 10B foi validado com 231 testes e schema V15 após corrigir as cotas para turmas, limitar o processamento simultâneo e o corpo HTTP e tratar bcrypt legado malformado. A publicação do 10B está pendente.
 
 Fontes consultadas incluem o planejamento de 22/11, os registros de desenvolvimento fornecidos pelo desenvolvedor e os relatórios Surefire locais conferidos em 28/11.

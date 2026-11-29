@@ -1,0 +1,165 @@
+package br.com.lex.security;
+
+import br.com.lex.domain.contabil.entity.Usuario;
+import br.com.lex.domain.contabil.repository.UsuarioRepository;
+import br.com.lex.security.AuditoriaAutenticacao.Acao;
+import jakarta.servlet.FilterChain;
+import jakarta.servlet.ServletException;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.servlet.http.HttpServletResponse;
+import jakarta.servlet.http.HttpSession;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.boot.context.properties.EnableConfigurationProperties;
+import org.springframework.context.annotation.Bean;
+import org.springframework.context.annotation.Configuration;
+import org.springframework.http.HttpMethod;
+import org.springframework.security.authentication.AuthenticationManager;
+import org.springframework.security.authentication.ProviderManager;
+import org.springframework.security.authentication.dao.DaoAuthenticationProvider;
+import org.springframework.security.config.annotation.web.builders.HttpSecurity;
+import org.springframework.security.config.annotation.web.configuration.EnableWebSecurity;
+import org.springframework.security.config.annotation.web.configurers.AbstractHttpConfigurer;
+import org.springframework.security.core.context.SecurityContextHolder;
+import org.springframework.security.core.userdetails.UsernameNotFoundException;
+import org.springframework.security.crypto.password.PasswordEncoder;
+import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.logout.CookieClearingLogoutHandler;
+import org.springframework.security.web.authentication.logout.SecurityContextLogoutHandler;
+import org.springframework.security.web.authentication.session.ChangeSessionIdAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.CompositeSessionAuthenticationStrategy;
+import org.springframework.security.web.authentication.session.SessionAuthenticationStrategy;
+import org.springframework.security.web.context.HttpSessionSecurityContextRepository;
+import org.springframework.security.web.context.SecurityContextHolderFilter;
+import org.springframework.security.web.csrf.CsrfAuthenticationStrategy;
+import org.springframework.security.web.csrf.CsrfFilter;
+import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.web.filter.OncePerRequestFilter;
+
+import java.io.IOException;
+import java.util.List;
+import java.util.function.LongSupplier;
+
+import static br.com.lex.security.AutenticacaoController.BASE;
+
+@Configuration(proxyBeanMethods = false)
+@EnableWebSecurity
+@EnableConfigurationProperties(ConfiguracaoLimitesAutenticacao.class)
+class SegurancaWeb {
+
+    @Bean
+    LongSupplier relogioAutenticacao() {
+        return System::nanoTime;
+    }
+
+    @Bean
+    PasswordEncoder passwordEncoder() {
+        return Credenciais.encoder();
+    }
+
+    @Bean
+    AuthenticationManager authenticationManager(UsuarioRepository usuarios, PasswordEncoder encoder) {
+        var provedor = new DaoAuthenticationProvider(email -> usuarios.buscarPorEmailNormalizado(email)
+                .filter(Usuario::isAtivo)
+                .filter(usuario -> Credenciais.formatoSuportado(usuario.getSenhaHash()))
+                .map(PrincipalAutenticado::new)
+                .orElseThrow(() -> new UsernameNotFoundException("Credenciais inválidas.")));
+        provedor.setPasswordEncoder(encoder);
+        return new ProviderManager(provedor);
+    }
+
+    @Bean
+    HttpSessionSecurityContextRepository repositorioContexto() {
+        var contexto = new HttpSessionSecurityContextRepository();
+        contexto.setDisableUrlRewriting(true);
+        return contexto;
+    }
+
+    @Bean
+    HttpSessionCsrfTokenRepository repositorioCsrf() {
+        return new HttpSessionCsrfTokenRepository();
+    }
+
+    @Bean
+    SessionAuthenticationStrategy estrategiaSessao(HttpSessionCsrfTokenRepository csrf) {
+        return new CompositeSessionAuthenticationStrategy(List.of(
+                new ChangeSessionIdAuthenticationStrategy(), new CsrfAuthenticationStrategy(csrf)));
+    }
+
+    @Bean
+    CookieClearingLogoutHandler removerCookie(@Value("${server.servlet.session.cookie.name}") String nomeCookie) {
+        return new CookieClearingLogoutHandler(nomeCookie);
+    }
+
+    @Bean
+    SecurityContextLogoutHandler limparSessao(HttpSessionSecurityContextRepository contexto) {
+        var logout = new SecurityContextLogoutHandler();
+        logout.setSecurityContextRepository(contexto);
+        return logout;
+    }
+
+    @Bean
+    SecurityFilterChain seguranca(HttpSecurity http, HttpSessionSecurityContextRepository contexto,
+                                  HttpSessionCsrfTokenRepository csrf, CookieClearingLogoutHandler cookie,
+                                  UsuarioRepository usuarios, AuditoriaAutenticacao auditoria,
+                                  LimiteAutenticacao limite, ConfiguracaoLimitesAutenticacao configLimites) throws Exception {
+        var logoutPost = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, BASE + "/logout");
+        return http
+                .csrf(config -> config.csrfTokenRepository(csrf))
+                .securityContext(config -> config.securityContextRepository(contexto).requireExplicitSave(true))
+                .requestCache(AbstractHttpConfigurer::disable)
+                .exceptionHandling(config -> config
+                        .authenticationEntryPoint((req, res, ex) -> res.setStatus(401))
+                        .accessDeniedHandler((req, res, ex) -> res.setStatus(403)))
+                .authorizeHttpRequests(acesso -> acesso
+                        .requestMatchers(HttpMethod.GET, BASE + "/csrf").permitAll()
+                        .requestMatchers(HttpMethod.POST, BASE + "/cadastro", BASE + "/login").permitAll()
+                        .requestMatchers(HttpMethod.GET, BASE + "/me").authenticated()
+                        .requestMatchers(HttpMethod.POST, BASE + "/logout", BASE + "/senha").authenticated()
+                        .anyRequest().denyAll())
+                .logout(config -> config
+                        .logoutRequestMatcher(request -> logoutPost.matches(request)
+                                && IdentidadeAutenticada.extrair(SecurityContextHolder.getContext()
+                                .getAuthentication()) != null)
+                        .addLogoutHandler(cookie)
+                        .logoutSuccessHandler((req, res, autenticacao) -> {
+                            PrincipalAutenticado principal = IdentidadeAutenticada.extrair(autenticacao);
+                            auditoria.registrar(Acao.LOGOUT, principal.identidade().usuarioId());
+                            res.setStatus(204);
+                        }))
+                .addFilterAfter(new RevalidarSessao(usuarios), SecurityContextHolderFilter.class)
+                .addFilterBefore(FiltrosAutenticacao.protegerEntrada(limite, configLimites.corpoMaximoBytes()), CsrfFilter.class)
+                .addFilterAfter(FiltrosAutenticacao.contabilizarAposCsrf(limite), CsrfFilter.class)
+                .build();
+    }
+
+    private static final class RevalidarSessao extends OncePerRequestFilter {
+
+        private final UsuarioRepository usuarios;
+
+        private RevalidarSessao(UsuarioRepository usuarios) {
+            this.usuarios = usuarios;
+        }
+
+        @Override
+        protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain cadeia)
+                throws ServletException, IOException {
+            PrincipalAutenticado principal = IdentidadeAutenticada.extrair(
+                    SecurityContextHolder.getContext().getAuthentication());
+            if (principal != null && usuarios.findById(principal.identidade().usuarioId())
+                    .filter(principal::corresponde).isEmpty()) {
+                HttpSession sessao = request.getSession(false);
+                if (sessao != null) {
+                    try {
+                        sessao.invalidate();
+                    } catch (IllegalStateException ignorada) {
+                        // Uma requisição concorrente já invalidou esta sessão.
+                    }
+                }
+                // Substitui o contexto local sem modificar uma instância compartilhada por requisições concorrentes.
+                SecurityContextHolder.setContext(SecurityContextHolder.createEmptyContext());
+            }
+            cadeia.doFilter(request, response);
+        }
+    }
+}
