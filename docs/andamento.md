@@ -1,10 +1,10 @@
 # LEX — Andamento e passagem de contexto
 
-Atualização em 28/11/2026, após a validação do incremento 10B de autenticação e segurança. Apresentação em 30/11/2026.
+Atualização em 28/11/2026, após a validação do incremento 10C. Apresentação em 30/11/2026.
 
 ## 1. Base verificada
 
-- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1` e o 10A em `0e0fabe`. Na revisão definitiva do 10B, `HEAD` e a referência local `origin/main` apontavam para `0e0fabe`. O 10B foi validado na árvore de trabalho e está apto para commit. A publicação depende de commit e push.
+- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1`, o 10A em `0e0fabe` e o 10B em `8a90cfb`. Na revisão final do 10C, `HEAD` e a referência local `origin/main` apontavam para `8a90cfb`. O 10C está apto para commit na árvore de trabalho. A publicação depende de commit e push.
 - O 6E foi concluído e publicado em `d2ca25a`, com a estratégia de contingência frontend e os atributos para arquivos binários. O 7A foi concluído e publicado em `23ed409`, com a estrutura de estoque PEPS e a V8. Na revisão do 7B, `HEAD` e a referência local `origin/main` apontavam para `23ed409`. O 7B foi concluído e validado na árvore de trabalho.
 - O 7B foi publicado em `a98a22e`, checkpoint de `HEAD` e da referência local `origin/main` na revisão do 8A. O 8A foi concluído e validado na árvore de trabalho, com aquisição patrimonial integrada e schema V9.
 - O 8A foi publicado em `b7684c4` (`feat: implement asset management and acquisition accounting`), checkpoint da revisão do 8B.
@@ -15,6 +15,8 @@ Atualização em 28/11/2026, após a validação do incremento 10B de autentica�
 - No incremento 6, foram compiladas 50 fontes principais e 15 fontes de teste. Flyway V1–V7 validado, schema `public` na V7 e Hibernate em `ddl-auto: validate`.
 
 ## 2. Evidência de regressão
+
+No 10C, a execução integral do desenvolvedor terminou em 28/11/2026 às 22:35:20 (UTC−03:00), em 05:16 min, com `BUILD SUCCESS`. Os 20 relatórios Surefire confirmam **237 testes aprovados, zero falhas, erros ou ignorados**, com os 231 anteriores e seis novos. `GerenciamentoContabilServiceTest` passou em 10 casos, `LivroRazaoServiceTest` em seis e `FechamentoContabilServiceTest` em 20. As 89 fontes principais e 21 fontes de teste precedem as classes compiladas de 22:30:12 a 22:30:22. Os relatórios foram gravados de 22:30:57 a 22:35:20. A execução usou PostgreSQL 18.4 no banco `lex_test` e schema V15.
 
 No 10B, a execução de `.\scripts\test.ps1` pelo desenvolvedor terminou em 28/11/2026 às 21:40:51 (UTC−03:00), em 05:21 min, com `BUILD SUCCESS`. Os 20 relatórios Surefire confirmam **231 testes aprovados, zero falhas, erros ou ignorados**. São 212 testes anteriores e 19 do 10B, com 16 em `AutenticacaoWebTest` e três em `LimiteAutenticacaoTest`. Os nomes dos casos coincidem com as fontes. As 86 fontes principais e as 21 fontes de teste precedem as classes compiladas entre 21:35:39 e 21:35:50. Os relatórios foram gerados entre 21:36:31 e 21:40:51. A execução usou PostgreSQL 18.4 no banco `lex_test`, com schema V15. A revisão reaproveitou a execução integral.
 
@@ -307,7 +309,7 @@ Os testes do 7A usam partidas de fixture para satisfazer o vínculo obrigatório
 - O cadastro grava em uma transação a empresa, a cópia do modelo padrão ativo, o exercício inicial, as competências e os eventos de sucesso. A cópia mantém a hierarquia, a natureza e as classificações das contas e remapeia os vínculos das redutoras, preservando as referências ao modelo. Uma falha no evento final reverteu todas as gravações no teste de integração. A auditoria registra referências à empresa, ao responsável e à entidade e, quando aplicável, os dados anteriores e novos. O fluxo de cadastro audita a cópia do plano.
 - O exercício inicial segue o ano civil de 1900 a 9999. As competências vão do mês informado até dezembro, e a abertura por migração continua disponível no serviço específico. A complementação respeita o início aplicável, preserva as competências existentes e exige exercício aberto. O sucessor preparado é consecutivo e recebe janeiro a dezembro. A confirmação e o fechamento exigem continuidade. O fechamento anual pode criar o sucessor automaticamente e é responsável pelo transporte patrimonial.
 - O calendário usa o bloqueio transacional por empresa da V12. A complementação e o fechamento anual adquirem esse bloqueio antes das competências em ordem cronológica e dos exercícios. A cópia concorrente do plano é serializada na empresa e protegida pela unicidade do plano. Os testes concorrentes confirmaram uma única criação inicial e uma única complementação efetiva. As migrations V1–V15 são idênticas às do checkpoint.
-- O arquivamento registra motivo, responsável e data. A reativação exige o titular ativo e uma empresa arquivada. O titular mantém acesso ao cadastro, ao plano e ao calendário, com o histórico preservado. A edição cadastral e os fluxos contábeis exigem empresa ativa. A emissão de Diário, Razão, Balancete, BP e DRE também exige empresa ativa, inclusive para datas históricas. Em rotinas legadas que validam a situação apenas na entrada, como a alteração de partidas em rascunho e a manutenção do catálogo de estoque, uma operação já autorizada pode concorrer com o arquivamento.
+- O arquivamento registra motivo, responsável e data. A reativação exige o titular ativo e uma empresa arquivada. O titular mantém acesso ao cadastro, ao plano e ao calendário, com o histórico preservado. A edição cadastral e os fluxos de escrita contábil exigem empresa ativa. O 10C liberou os relatórios históricos e corrigiu a disputa entre arquivamento e alterações de partidas em rascunho ou do catálogo de estoque.
 
 ### Contratos e garantias do incremento 10B
 
@@ -315,6 +317,15 @@ Os testes do 7A usam partidas de fixture para satisfazer o vínculo obrigatório
 - `IdentidadeAutenticada.atual()` obtém a identidade do contexto de segurança. Os serviços continuam verificando a titularidade da empresa. O login compara a senha pelo Spring Security e revalida a atividade do usuário e a versão da credencial nas requisições autenticadas. Senhas novas usam PBKDF2-HMAC-SHA256 com 600 mil iterações e salt de 16 bytes. O bcrypt legado aceita custos de 4 a 14 e entradas até 72 bytes.
 - A auditoria registra cadastro, login aceito ou rejeitado, logout e troca de senha sem credenciais, tokens ou IDs de sessão. Cadastro e troca de senha gravam os eventos na transação da alteração. A revisão confirmou que V1–V15 coincidem com `0e0fabe`.
 - As correções separam volume bruto, cotas por IP e rota e falhas individuais por e-mail normalizado e IP. O teste funcional confirmou 30 cadastros e 30 logins com o mesmo IP na mesma janela. Os três fluxos com hashing compartilham quatro vagas por instância, e a leitura do corpo dos POSTs de autenticação é limitada a 16 KiB. A capacidade real da hospedagem ainda precisa ser aferida. [Contratos HTTP, parâmetros e implantação](integracao-web.md).
+
+### Contratos e garantias do incremento 10C
+
+- `AuditoriaConsultaService.consultarEmpresa` e `consultarHistoricoPessoal` retornam `EventoAuditoria.Pagina`, com eventos e indicador de próxima página. A consulta usa usuário ativo e titularidade. O histórico pessoal retorna eventos do próprio usuário, sem empresa ou associados a empresas de sua titularidade, e aceita filtro opcional de empresa. Tentativas anônimas de login ficam fora da consulta. Os filtros são intervalo inclusivo com offset, ação, entidade e referência. A paginação no banco começa em zero, com tamanho padrão 50 e máximo 100, ordenada por instante e UUID decrescentes.
+- A auditoria expõe metadados e detalhes selecionados por chave e tipo, como referências, valores, datas, estados e competências. Textos livres, motivos de arquivamento e dados cadastrais sensíveis permanecem no evento persistido quando já gravados. Uma alteração cadastral pode ser identificada pelo evento e pela empresa mesmo quando os valores alterados ficam fora da projeção.
+- `LivroRazaoService.emitirIntegral` retorna `LivroRazaoIntegral`, com livros por conta analítica e os mesmos movimentos e saldos imutáveis do contrato individual. Inclui contas inativas com histórico e contas com saldo anterior ou movimento no intervalo, inclusive quando o saldo final é zero. Usa `ApuracaoSaldos`, os totais anteriores agrupados, os movimentos do intervalo e a estrutura do plano no mesmo snapshot de leitura em `REPEATABLE READ`. A consulta evita N+1 e materializa os movimentos do recorte em memória.
+- O titular ativo pode consultar Diário, Razão individual e integral, Balancete, BP, DRE e auditoria de empresa arquivada. A autorização de escrita exige empresa ativa. As consultas operacionais de estoque e patrimônio mantêm a política anterior.
+- A inclusão e a remoção de partidas bloqueiam primeiro o lançamento e depois revalidam empresa e usuário sob bloqueio. No catálogo de estoque, empresa e usuário são bloqueados antes de alterar o produto. Os testes de disputa confirmaram a rejeição da inclusão de partida e da alteração de produto quando o arquivamento prevalece, e a conclusão da remoção e do cadastro quando a escrita precede o arquivamento.
+- V1–V15 coincidem com `8a90cfb`. Os serviços estão disponíveis para a futura camada HTTP. [Contratos para a integração](integracao-web.md).
 
 ## 4. Ambiente de execução
 
@@ -342,7 +353,7 @@ O modo padrão do script foi validado nas suítes de 68, 87, 92, 97, 105, 110, 1
 
 ## 5. Próxima etapa e contingência frontend — 28/11/2026
 
-O 10B está tecnicamente concluído na árvore de trabalho. A próxima etapa prevista é o 10C, auditoria consultável e Livro Razão integral.
+O 10C está tecnicamente concluído na árvore de trabalho. O próximo incremento é o 11A, API HTTP.
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
@@ -397,6 +408,6 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 - 28/11 — 9A concluído na árvore de trabalho com conciliação operacional, importações, proteção dos fechamentos e integralização inicial de Mercadorias. Suíte integral com 196 testes aprovados e schema V14.
 - 28/11 — 9A publicado em `bc0ef2d`. 9B concluído na árvore de trabalho com reversões operacionais de estoque, aquisição e depreciação, conciliação por data e auditoria. Suíte integral com 204 aprovados e schema V15.
 
-- 28/11 — 10A publicado em `0e0fabe`. O 10B foi validado com 231 testes e schema V15 após corrigir as cotas para turmas, limitar o processamento simultâneo e o corpo HTTP e tratar bcrypt legado malformado. A publicação do 10B está pendente.
+- 28/11 — 10A publicado em `0e0fabe` e 10B em `8a90cfb`. O 10C foi validado com 237 testes e schema V15. A publicação do 10C está pendente.
 
 Fontes consultadas incluem o planejamento de 22/11, os registros de desenvolvimento fornecidos pelo desenvolvedor e os relatórios Surefire locais conferidos em 28/11.

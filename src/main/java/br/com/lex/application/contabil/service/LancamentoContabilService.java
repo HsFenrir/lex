@@ -465,6 +465,12 @@ public class LancamentoContabilService {
         buscarEmpresaAutorizada(empresaId, usuarioId);
     }
 
+    void bloquearAcessoOperacional(UUID empresaId, UUID usuarioId) {
+        Usuario usuario = buscarUsuarioAtivo(usuarioId);
+        Empresa empresa = buscarEmpresaAutorizada(empresaId, usuarioId);
+        bloquearEValidarAutorizacao(empresa, usuario);
+    }
+
     LancamentoContabil bloquearAberturaParaImportacao(UUID empresaId, UUID usuarioId, UUID aberturaId,
                                                       LockModeType bloqueioExercicio) {
         Usuario usuario = buscarUsuarioAtivo(usuarioId);
@@ -668,9 +674,10 @@ public class LancamentoContabilService {
     }
 
     private LancamentoContabil bloquearRascunhoAutorizado(UUID empresaId, UUID usuarioId, UUID lancamentoId) {
-        buscarUsuarioAtivo(usuarioId);
-        buscarEmpresaAutorizada(empresaId, usuarioId);
+        Usuario usuario = buscarUsuarioAtivo(usuarioId);
+        Empresa empresa = buscarEmpresaAutorizada(empresaId, usuarioId);
         LancamentoContabil lancamento = bloquearLancamentoAtualizado(empresaId, lancamentoId);
+        bloquearEValidarAutorizacao(empresa, usuario);
         validarRascunho(lancamento, "Somente lançamentos em rascunho podem ter partidas alteradas.");
         if (lancamento.getOrigem() == OrigemLancamento.ESTORNO) {
             throw new IllegalStateException("As partidas de um estorno são geradas automaticamente.");

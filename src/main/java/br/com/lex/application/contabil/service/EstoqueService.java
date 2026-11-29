@@ -61,7 +61,7 @@ public class EstoqueService {
 
     @Transactional
     public Produto cadastrarProduto(UUID empresaId, UUID usuarioId, String codigo, String descricao, String unidade) {
-        contabilidade.validarAcessoOperacional(empresaId, usuarioId);
+        contabilidade.bloquearAcessoOperacional(empresaId, usuarioId);
         String referencia = textoObrigatorio(codigo, 50, "Código", true);
         ProdutoEstoque produto = produtos.saveAndFlush(new ProdutoEstoque(empresaId, referencia,
                 textoObrigatorio(descricao, 200, "Descrição", false),
@@ -71,7 +71,7 @@ public class EstoqueService {
 
     @Transactional
     public Produto alterarAtividade(UUID empresaId, UUID usuarioId, UUID produtoId, boolean ativo) {
-        contabilidade.validarAcessoOperacional(empresaId, usuarioId);
+        contabilidade.bloquearAcessoOperacional(empresaId, usuarioId);
         ProdutoEstoque produto = bloquearProduto(empresaId, produtoId);
         produto.alterarAtividade(ativo);
         return dados(produto);

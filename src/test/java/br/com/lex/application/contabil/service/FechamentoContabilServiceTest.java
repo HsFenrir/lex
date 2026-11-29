@@ -78,10 +78,87 @@ class FechamentoContabilServiceTest {
     @Autowired private DreService dre;
     @Autowired private LivroDiarioService diario;
     @Autowired private LivroRazaoService razao;
+    @Autowired private EmpresaService empresas;
+    @Autowired private EstoqueService estoque;
     @Autowired private EntityManager em;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private DataSource dataSource;
     @Autowired private PlatformTransactionManager transacoes;
+
+    @Test
+    @Transactional
+    void emiteRelatoriosHistoricosAposArquivarSemPermitirEscrita() {
+        Cenario c = criarCenario();
+        prepararAnoParaContinuidade(c);
+        fecharAno(c);
+        UUID exercicio = c.calendario().exercicio();
+        var integral = razao.emitirIntegral(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO);
+        assertThat(integral.contas().stream().flatMap(l -> l.movimentos().stream()))
+                .anyMatch(m -> m.origem() == OrigemLancamento.ENCERRAMENTO);
+        var diarioAntes = diario.emitir(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO);
+        var balAntes = balancete.emitir(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO);
+        var bpAntes = bp.emitir(c.empresa(), c.usuario(), exercicio, DEZEMBRO);
+        var dreAntes = dre.emitir(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO);
+        empresas.arquivar(c.empresa(), c.usuario(), "Encerramento acadêmico");
+
+        assertThat(razao.emitirIntegral(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO)).isEqualTo(integral);
+        assertThat(diario.emitir(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO)).isEqualTo(diarioAntes);
+        assertThat(balancete.emitir(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO)).isEqualTo(balAntes);
+        assertThat(bp.emitir(c.empresa(), c.usuario(), exercicio, DEZEMBRO)).isEqualTo(bpAntes);
+        assertThat(dre.emitir(c.empresa(), c.usuario(), exercicio, JANEIRO, DEZEMBRO)).isEqualTo(dreAntes);
+        assertThat(razao.emitir(c.empresa(), c.usuario(), exercicio, c.contas().get(CAIXA), JANEIRO, DEZEMBRO))
+                .isIn(integral.contas());
+        assertThat(empresas.consultar(c.empresa(), c.usuario()).ativa()).isFalse();
+        assertThatThrownBy(() -> estoque.cadastrarProduto(c.empresa(), c.usuario(), "P01", "Produto", "UN"))
+                .isInstanceOf(IllegalStateException.class).hasMessageContaining("ativa");
+        assertThatThrownBy(() -> fecharAno(c)).isInstanceOf(IllegalStateException.class).hasMessageContaining("ativa");
+    }
+
+    @Test
+    void serializaArquivamentoComInclusaoERemocaoDePartidas() {
+        comCenario((schema, c) -> {
+            UUID id = executar(schema, () -> rascunho(c, c.calendario(), JANEIRO, CAIXA, RECEITA, "20"));
+            var inclusao = disputar(schema, () -> empresas.arquivar(c.empresa(), c.usuario(), "Arquivar"),
+                    () -> lancamentos.adicionarPartida(c.empresa(), c.usuario(), id, c.contas().get(CAIXA),
+                            TipoPartida.DEBITO, BigDecimal.ONE, null));
+            assertThat(inclusao.erro()).isInstanceOf(IllegalStateException.class).hasMessageContaining("ativa");
+            UUID partida = executar(schema, () -> {
+                assertThat(jdbc.queryForObject("select count(*) from partida_contabil where lancamento_id = ?",
+                        Long.class, id)).isEqualTo(2);
+                empresas.reativar(c.empresa(), c.usuario());
+                return jdbc.queryForObject("select id from partida_contabil where lancamento_id = ? order by id limit 1",
+                        UUID.class, id);
+            });
+            var remocao = disputar(schema, () -> {
+                lancamentos.removerPartida(c.empresa(), c.usuario(), id, partida);
+                return partida;
+            }, () -> empresas.arquivar(c.empresa(), c.usuario(), "Arquivar"));
+            assertThat(remocao.erro()).isNull();
+            long restantes = executar(schema, () -> jdbc.queryForObject(
+                    "select count(*) from partida_contabil where lancamento_id = ?", Long.class, id));
+            assertThat(restantes).isEqualTo(1);
+        });
+    }
+
+    @Test
+    void serializaArquivamentoComCadastroEAlteracaoDoCatalogo() {
+        comCenario((schema, c) -> {
+            var cadastro = disputar(schema,
+                    () -> estoque.cadastrarProduto(c.empresa(), c.usuario(), "P01", "Produto", "UN"),
+                    () -> empresas.arquivar(c.empresa(), c.usuario(), "Arquivar"));
+            assertThat(cadastro.erro()).isNull();
+            UUID produto = executar(schema, () -> {
+                empresas.reativar(c.empresa(), c.usuario());
+                return estoque.listarProdutos(c.empresa(), c.usuario()).getFirst().id();
+            });
+            var alteracao = disputar(schema, () -> empresas.arquivar(c.empresa(), c.usuario(), "Arquivar"),
+                    () -> estoque.alterarAtividade(c.empresa(), c.usuario(), produto, false));
+            assertThat(alteracao.erro()).isInstanceOf(IllegalStateException.class).hasMessageContaining("ativa");
+            boolean ativo = executar(schema, () -> jdbc.queryForObject(
+                    "select ativo from produto_estoque where id = ?", Boolean.class, produto));
+            assertThat(ativo).isTrue();
+        });
+    }
 
     @Test
     @Transactional

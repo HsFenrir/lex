@@ -24,13 +24,24 @@ class ConsultaContabil {
     private final EntityManager em;
 
     Contexto validar(UUID empresaId, UUID usuarioId, UUID exercicioId, LocalDate inicio, LocalDate fim) {
+        return validarContexto(empresaId, usuarioId, exercicioId, inicio, fim, false);
+    }
+
+    Contexto validarHistorico(UUID empresaId, UUID usuarioId, UUID exercicioId, LocalDate inicio, LocalDate fim) {
+        return validarContexto(empresaId, usuarioId, exercicioId, inicio, fim, true);
+    }
+
+    private Contexto validarContexto(UUID empresaId, UUID usuarioId, UUID exercicioId, LocalDate inicio,
+                                     LocalDate fim, boolean aceitarArquivada) {
         if (empresaId == null || usuarioId == null || exercicioId == null || inicio == null || fim == null) {
             throw new IllegalArgumentException("Empresa, usuário, exercício e datas devem ser informados.");
         }
 
         usuarioAtivo(usuarioId);
         Empresa empresa = empresaDoUsuario(empresaId, usuarioId);
-        validarEmpresaAtiva(empresa);
+        if (!aceitarArquivada || empresa.getArquivadaEm() == null) {
+            validarEmpresaAtiva(empresa);
+        }
 
         ExercicioContabil exercicio = exercicioDaEmpresa(empresaId, exercicioId);
         if (inicio.isAfter(fim) || inicio.isBefore(exercicio.getDataInicio()) || fim.isAfter(exercicio.getDataFim())) {

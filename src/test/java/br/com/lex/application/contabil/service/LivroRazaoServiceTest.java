@@ -44,6 +44,7 @@ class LivroRazaoServiceTest {
 
     @Autowired private LivroRazaoService razao;
     @Autowired private LivroDiarioService diario;
+    @Autowired private BalanceteService balancete;
     @Autowired private LancamentoContabilService lancamentos;
     @Autowired private ModeloContaContabilRepository modelosContas;
     @Autowired private EntityManager em;
@@ -54,6 +55,48 @@ class LivroRazaoServiceTest {
     @BeforeEach
     void preparar() {
         dados = criarCenario();
+    }
+
+    @Test
+    void integralConciliaContasAnaliticasComRazaoIndividualEBalancete() {
+        confirmar(dados, DATA.minusDays(1), OrigemLancamento.ABERTURA, TipoPartida.DEBITO, "40.00");
+        UUID original = confirmar(dados, DATA, OrigemLancamento.MANUAL, TipoPartida.DEBITO, "25.00");
+        UUID estorno = lancamentos.criarRascunhoEstorno(dados.empresa(), dados.usuario(), original,
+                dados.exercicio(), dados.periodo(), DATA.plusDays(1), "Estorno").getId();
+        lancamentos.confirmarEstorno(dados.empresa(), dados.usuario(), estorno);
+        UUID rascunho = rascunho(dados, DATA, OrigemLancamento.MANUAL);
+        lancamentos.adicionarPartida(dados.empresa(), dados.usuario(), rascunho, dados.conta().getId(),
+                TipoPartida.DEBITO, BigDecimal.ONE, null);
+        Cenario outra = criarCenario();
+        confirmar(outra, DATA, OrigemLancamento.MANUAL, TipoPartida.DEBITO, "99.00");
+        jdbc.update("update conta_contabil set ativa = false where id = ?", dados.conta().getId());
+        em.clear();
+
+        var integral = razao.emitirIntegral(dados.empresa(), dados.usuario(), dados.exercicio(), DATA, DATA);
+        var bal = balancete.emitir(dados.empresa(), dados.usuario(), dados.exercicio(), DATA, DATA);
+        assertThat(integral.contas()).extracting(l -> l.conta().id())
+                .containsExactly(dados.conta().getId(), dados.contrapartida());
+        for (LivroRazao livro : integral.contas()) {
+            UUID conta = livro.conta().id();
+            assertThat(livro).isEqualTo(emitir(conta, DATA, DATA));
+            assertThat(bal.linhas()).filteredOn(l -> l.conta().id().equals(conta))
+                    .singleElement().satisfies(l -> assertThat(l.saldos()).isEqualTo(livro.saldos()));
+            assertThat(livro.movimentos()).singleElement().satisfies(m -> {
+                assertThat(m.lancamentoId()).isEqualTo(original);
+                assertThat(m.status()).isEqualTo(StatusLancamento.ESTORNADO);
+            });
+        }
+        assertThat(integral.contas().getFirst().saldos().saldoAnterior().valor()).isEqualByComparingTo("40.00");
+        assertThat(integral.contas().getFirst().saldos().saldoFinal().valor()).isEqualByComparingTo("65.00");
+        var posterior = razao.emitirIntegral(dados.empresa(), dados.usuario(), dados.exercicio(),
+                DATA.plusDays(1), DATA.plusDays(1));
+        assertThat(posterior.contas()).hasSize(2).allSatisfy(l -> assertThat(l.movimentos())
+                .extracting(LivroRazao.Movimento::lancamentoId).containsExactly(estorno));
+        assertThat(razao.emitirIntegral(dados.empresa(), dados.usuario(), dados.exercicio(),
+                DATA.plusDays(2), DATA.plusDays(2)).contas()).hasSize(2)
+                .allSatisfy(l -> assertThat(l.movimentos()).isEmpty());
+        assertThrows(IllegalArgumentException.class, () -> razao.emitirIntegral(
+                dados.empresa(), outra.usuario(), dados.exercicio(), DATA, DATA));
     }
 
     @Test

@@ -1,6 +1,7 @@
 package br.com.lex.application.contabil.service;
 
 import br.com.lex.application.contabil.dto.LivroRazao;
+import br.com.lex.application.contabil.dto.LivroRazaoIntegral;
 import br.com.lex.domain.contabil.ApuracaoSaldos;
 import br.com.lex.domain.contabil.enums.TipoConta;
 import br.com.lex.domain.contabil.repository.ContaContabilRepository;
@@ -12,10 +13,14 @@ import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Isolation;
 import org.springframework.transaction.annotation.Transactional;
 
+import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 @Service
 @RequiredArgsConstructor
@@ -28,7 +33,7 @@ public class LivroRazaoService {
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public LivroRazao emitir(UUID empresaId, UUID usuarioId, UUID exercicioId, UUID contaId,
                              LocalDate inicio, LocalDate fim) {
-        ConsultaContabil.Contexto contexto = consulta.validar(empresaId, usuarioId, exercicioId, inicio, fim);
+        ConsultaContabil.Contexto contexto = consulta.validarHistorico(empresaId, usuarioId, exercicioId, inicio, fim);
         if (contaId == null) {
             throw new IllegalArgumentException("Uma conta analítica deve ser informada.");
         }
@@ -40,7 +45,43 @@ public class LivroRazaoService {
 
         List<MovimentoEscriturado> escriturados = partidas.buscarMovimentosEscriturados(
                 empresaId, exercicioId, contexto.exercicio().getDataInicio(), fim, contaId);
-        ApuracaoSaldos apuracao = new ApuracaoSaldos(inicio);
+        return montar(empresaId, exercicioId, inicio, fim, contaId, conta, escriturados, new ApuracaoSaldos(inicio));
+    }
+
+    @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
+    public LivroRazaoIntegral emitirIntegral(UUID empresaId, UUID usuarioId, UUID exercicioId,
+                                            LocalDate inicio, LocalDate fim) {
+        var contexto = consulta.validarHistorico(empresaId, usuarioId, exercicioId, inicio, fim);
+        LocalDate inicioExercicio = contexto.exercicio().getDataInicio();
+        Map<UUID, ApuracaoSaldos> anteriores = new HashMap<>();
+        if (inicio.isAfter(inicioExercicio)) {
+            for (var total : partidas.somarMovimentosEscriturados(
+                    empresaId, exercicioId, inicioExercicio, inicio.minusDays(1), inicio)) {
+                anteriores.computeIfAbsent(total.getContaId(), id -> new ApuracaoSaldos(inicio))
+                        .registrarTotais(total.getTipo(), total.getTotalAnterior(), BigDecimal.ZERO);
+            }
+        }
+        var movimentosPorConta = partidas.buscarMovimentosEscriturados(empresaId, exercicioId, inicio, fim)
+                .stream().collect(Collectors.groupingBy(MovimentoEscriturado::getContaId));
+
+        List<LivroRazao> livros = new ArrayList<>();
+        for (var conta : contas.buscarEstruturaDoPlano(empresaId)) {
+            if (conta.getTipo() != TipoConta.ANALITICA) {
+                continue;
+            }
+            var movimentos = movimentosPorConta.getOrDefault(conta.getId(), List.of());
+            var saldos = anteriores.get(conta.getId());
+            if (movimentos.isEmpty() && (saldos == null || saldos.saldoAtual().valor().signum() == 0)) {
+                continue;
+            }
+            livros.add(montar(empresaId, exercicioId, inicio, fim, conta.getId(), conta, movimentos,
+                    saldos == null ? new ApuracaoSaldos(inicio) : saldos));
+        }
+        return new LivroRazaoIntegral(empresaId, exercicioId, inicio, fim, livros);
+    }
+
+    private LivroRazao montar(UUID empresaId, UUID exercicioId, LocalDate inicio, LocalDate fim, UUID contaId,
+                              DadosConta conta, List<MovimentoEscriturado> escriturados, ApuracaoSaldos apuracao) {
         List<LivroRazao.Movimento> movimentos = new ArrayList<>();
         for (MovimentoEscriturado partida : escriturados) {
             LocalDate data = partida.getData();

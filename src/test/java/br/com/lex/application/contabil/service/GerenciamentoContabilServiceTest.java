@@ -4,6 +4,8 @@ import br.com.lex.application.contabil.dto.AberturaContabil;
 import br.com.lex.application.contabil.dto.AberturaContabil.SaldoPorConta;
 import br.com.lex.application.contabil.dto.CalendarioContabil.Competencia;
 import br.com.lex.application.contabil.dto.CalendarioContabil.Exercicio;
+import br.com.lex.application.contabil.dto.EventoAuditoria;
+import br.com.lex.application.contabil.dto.EventoAuditoria.Filtro;
 import br.com.lex.application.contabil.dto.EmpresaCadastrada.Dados;
 import br.com.lex.application.contabil.dto.PlanoContabil;
 import br.com.lex.domain.contabil.entity.Empresa;
@@ -27,6 +29,7 @@ import org.springframework.transaction.support.TransactionTemplate;
 import javax.sql.DataSource;
 import java.math.BigDecimal;
 import java.time.LocalDate;
+import java.time.OffsetDateTime;
 import java.time.YearMonth;
 import java.util.Arrays;
 import java.util.List;
@@ -55,11 +58,88 @@ class GerenciamentoContabilServiceTest {
     @Autowired private PlanoContasService planos;
     @Autowired private LancamentoContabilService lancamentos;
     @Autowired private FechamentoContabilService fechamento;
+    @Autowired private AuditoriaConsultaService auditoria;
     @Autowired private UsuarioRepository usuarios;
     @Autowired private EmpresaRepository empresasRepository;
     @Autowired private JdbcTemplate jdbc;
     @Autowired private PlatformTransactionManager transacoes;
     @Autowired private DataSource dataSource;
+
+    @Test
+    @Transactional
+    void consultaAuditoriaArquivadaComFiltrosPaginacaoESelecaoSegura() {
+        UUID titular = usuario().getId();
+        UUID terceiro = usuario().getId();
+        UUID empresa = empresas.cadastrar(titular, EMPRESA, OUTUBRO).id();
+        empresas.arquivar(empresa, titular, "Texto privado que não deve ser exposto");
+        var instante = OffsetDateTime.parse("2026-10-01T12:00:00.123456-03:00");
+        var primeiro = UUID.fromString("00000000-0000-0000-0000-000000000001");
+        var segundo = UUID.fromString("00000000-0000-0000-0000-000000000002");
+        UUID registro = UUID.randomUUID();
+        for (UUID id : List.of(primeiro, segundo)) {
+            jdbc.update("""
+                    insert into auditoria_evento
+                        (id, empresa_id, usuario_id, entidade, entidade_id, acao, ocorrido_em, dados_novos)
+                    values (?, ?, ?, 'movimento_estoque', ?, 'COMPRA', ?,
+                            '{"quantidade": 12345678901234567.450000, "token": "privado",
+                              "senhaHash": "privado", "historico": "texto livre",
+                              "lancamentoId": "valor não é uma referência"}'::jsonb)
+                    """, id, empresa, titular, registro, instante);
+        }
+        var filtro = new Filtro(instante, instante, "COMPRA", "movimento_estoque", registro);
+        var pagina = auditoria.consultarEmpresa(empresa, titular, filtro, 0, 1);
+        assertThat(pagina.temProxima()).isTrue();
+        assertThat(pagina.eventos()).singleElement().satisfies(evento -> {
+            assertThat(evento.id()).isEqualTo(segundo);
+            assertThat(evento.ocorridoEm().toInstant()).isEqualTo(instante.toInstant());
+            assertThat(evento.novos().campos()).containsOnlyKeys("quantidade");
+            assertThat(new BigDecimal(evento.novos().campos().get("quantidade")))
+                    .isEqualByComparingTo("12345678901234567.450000");
+        });
+        var seguinte = auditoria.consultarEmpresa(empresa, titular, filtro, 1, 1);
+        assertThat(seguinte.temProxima()).isFalse();
+        assertThat(seguinte.eventos()).extracting(EventoAuditoria::id).containsExactly(primeiro);
+        var geral = auditoria.consultarEmpresa(empresa, titular, null, null, null);
+        assertThat(geral.tamanho()).isEqualTo(50);
+        assertThat(geral.eventos()).filteredOn(e -> e.acao().equals("ARQUIVAR_EMPRESA"))
+                .singleElement().satisfies(e -> assertThat(e.novos().campos()).containsEntry("ativa", "false")
+                        .doesNotContainKey("motivoArquivamento"));
+        assertThatThrownBy(() -> auditoria.consultarEmpresa(empresa, terceiro, filtro, 0, 1))
+                .isInstanceOf(IllegalArgumentException.class);
+        assertThatThrownBy(() -> auditoria.consultarEmpresa(empresa, titular, filtro, 0, 101))
+                .isInstanceOf(IllegalArgumentException.class);
+    }
+
+    @Test
+    @Transactional
+    void historicoPessoalSeRestringeAoAutorEAsEmpresasAutorizadas() {
+        UUID titular = usuario().getId();
+        UUID outro = usuario().getId();
+        UUID propria = empresas.cadastrar(titular, EMPRESA, OUTUBRO).id();
+        UUID alheia = empresas.cadastrar(outro, EMPRESA, OUTUBRO).id();
+        jdbc.update("""
+                insert into auditoria_evento (empresa_id, usuario_id, entidade, acao)
+                values (null, ?, 'USUARIO', 'LOGIN_SUCESSO'), (null, ?, 'USUARIO', 'LOGOUT'),
+                       (null, null, 'USUARIO', 'LOGIN_REJEITADO'), (?, ?, 'EMPRESA', 'EVENTO_ALHEIO')
+                """, titular, outro, alheia, titular);
+        var pessoal = auditoria.consultarHistoricoPessoal(titular, null, null, null, null);
+        assertThat(pessoal.eventos()).allSatisfy(evento -> {
+            assertThat(evento.usuarioId()).isEqualTo(titular);
+            assertThat(evento.empresaId()).isIn(null, propria);
+        });
+        assertThat(pessoal.eventos()).extracting(EventoAuditoria::acao).contains("LOGIN_SUCESSO", "CADASTRAR_EMPRESA")
+                .doesNotContain("LOGIN_REJEITADO", "LOGOUT", "EVENTO_ALHEIO");
+        assertThat(auditoria.consultarHistoricoPessoal(titular, propria, null, 0, 20).eventos())
+                .isNotEmpty().allSatisfy(evento -> assertThat(evento.empresaId()).isEqualTo(propria));
+        assertThatThrownBy(() -> auditoria.consultarHistoricoPessoal(titular, alheia, null, 0, 20))
+                .isInstanceOf(IllegalArgumentException.class);
+        UUID inativo = jdbc.queryForObject("""
+                insert into usuario(nome, email, senha_hash, ativo) values ('Inativo', ?, 'hash-teste', false)
+                returning id
+                """, UUID.class, UUID.randomUUID() + "@lex.test");
+        assertThatThrownBy(() -> auditoria.consultarHistoricoPessoal(inativo, null, null, 0, 20))
+                .isInstanceOf(IllegalStateException.class);
+    }
 
     @Test
     @Transactional

@@ -35,7 +35,7 @@ public class BalanceteService {
 
     @Transactional(readOnly = true, isolation = Isolation.REPEATABLE_READ)
     public Balancete emitir(UUID empresaId, UUID usuarioId, UUID exercicioId, LocalDate inicio, LocalDate fim) {
-        ConsultaContabil.Contexto contexto = consulta.validar(empresaId, usuarioId, exercicioId, inicio, fim);
+        ConsultaContabil.Contexto contexto = consulta.validarHistorico(empresaId, usuarioId, exercicioId, inicio, fim);
         Empresa empresa = contexto.empresa();
         ExercicioContabil exercicio = contexto.exercicio();
         List<Balancete.Conta> plano = contas.buscarEstruturaDoPlano(empresaId).stream()

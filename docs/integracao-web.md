@@ -1,6 +1,6 @@
 # LEX — Preparação da integração web
 
-Planejamento iniciado no 6D, com os contratos de autenticação atualizados após a validação do 10B. A entrega acadêmica continua prevista para 30/11/2026.
+Planejamento iniciado no 6D, com as rotas de autenticação do 10B e os serviços de consulta do 10C. A entrega acadêmica continua prevista para 30/11/2026.
 
 ## Estrutura atual
 
@@ -10,12 +10,12 @@ Planejamento iniciado no 6D, com os contratos de autenticação atualizados apó
 | Camada web | Seis rotas de autenticação implementadas. Páginas, recursos estáticos e controllers contábeis permanecem planejados. |
 | Identidade e empresa | Spring Security 7.1.2 autentica por e-mail e senha e mantém a sessão no servidor. Os serviços do 10A gerenciam empresas, calendário e consulta ao plano. A titularidade é validada no serviço pela identidade autenticada. |
 | Contabilidade | Serviços de plano, lançamentos, estorno, abertura, cinco relatórios e fechamento estão disponíveis. `ConsultaContabil` valida o contexto para consultas. Há records de abertura, relatórios e fechamento. Alguns comandos retornam entidades e precisarão de DTOs de saída na camada web. |
-| Auditoria | `auditoria_evento` recebe eventos de segurança e dos fluxos contábeis que já têm auditoria. A consulta autorizada permanece planejada para o 10C. |
+| Auditoria | Os serviços do 10C consultam os eventos persistidos por empresa ou por usuário. Os endpoints estão planejados para a integração HTTP. |
 | Perfis | `application.yaml` usa `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. O perfil de teste exige `TEST_DB_URL`, `TEST_DB_USERNAME` e `TEST_DB_PASSWORD`. O perfil `local` permite cookie de sessão em HTTP para desenvolvimento. Flyway ativo, Hibernate em `validate` e `open-in-view: false`. Schema validado na V15. |
 | Ferramentas | Java 21.0.10, Node 24.22.1 e npm 11.19.1 acessíveis, com Node e npm fornecidos pelo ambiente da IDE. Clientes Docker e Compose encontrados. Não foi verificada a disponibilidade do daemon nem de um ambiente externo. |
 | Implantação | Nenhum Dockerfile, Compose, pipeline ou manifesto de hospedagem versionado foi encontrado. O JAR executável do Spring Boot e o PostgreSQL são a base reaproveitável. |
 
-A suíte integral do 10B aprovou 231 testes em PostgreSQL 18.4, com schema V15. [Andamento](andamento.md).
+A suíte integral do 10C aprovou 237 testes em PostgreSQL 18.4, com schema V15. O próximo incremento é o 11A, API HTTP. [Andamento](andamento.md).
 
 ## Arquitetura preferencial do Plano B
 
@@ -70,16 +70,17 @@ O colaborador pode desenvolver o Plano A em paralelo ao backend. O Plano B é a 
 | POST | `{E}/estornos/{s}/confirmacao` | LancamentoContabilService.confirmarEstorno | e, s | LancamentoDto, 200 | A, estorno e original da empresa | 404 vínculos, 409 estado ou continuidade, 422 data ou divergência das partidas | Disponível |
 | DELETE | `{E}/estornos/{s}` | LancamentoContabilService.cancelarRascunhoEstorno | e, s | 204 | A, estorno da empresa | 404 estorno, 409 estado | Disponível |
 | POST | `{X}/saldos-iniciais` | LancamentoContabilService.registrarSaldosIniciais | e, x, corpo AberturaEntrada | AberturaConfirmada, 201 | A, exercício e contas do plano | 404 vínculos, 409 exercício ou abertura existente, 422 valores ou equilíbrio | Disponível |
-| GET | `{X}/relatorios/diario` | LivroDiarioService.emitir | e, x, inicio, fim | LivroDiario | A, exercício da empresa | 404 exercício, 422 intervalo | Disponível |
-| GET | `{X}/relatorios/razao` | LivroRazaoService.emitir | e, x, contaId, inicio, fim | LivroRazao | A, conta do plano | 404 vínculos, 422 intervalo ou conta sintética | Disponível |
-| GET | `{X}/relatorios/balancete` | BalanceteService.emitir | e, x, inicio, fim | Balancete | A, exercício da empresa | 404 exercício, 409 hierarquia, 422 intervalo | Disponível |
-| GET | `{X}/relatorios/bp` | BalancoPatrimonialService.emitir | e, x, dataBase | BalancoPatrimonial | A, exercício da empresa | 404 exercício, 409 classificação, 422 data | Disponível |
-| GET | `{X}/relatorios/dre` | DreService.emitir | e, x, inicio, fim | Dre | A, exercício da empresa | 404 exercício, 409 classificação, 422 intervalo | Disponível |
+| GET | `{X}/relatorios/diario` | LivroDiarioService.emitir | e, x, inicio, fim | LivroDiario | T, exercício da empresa | 404 exercício, 422 intervalo | Disponível |
+| GET | `{X}/relatorios/razao` | LivroRazaoService.emitir ou emitirIntegral | e, x, contaId?, inicio, fim | LivroRazao ou LivroRazaoIntegral | T, exercício e conta no escopo | 404 vínculos, 422 intervalo ou conta sintética | Disponível |
+| GET | `{X}/relatorios/balancete` | BalanceteService.emitir | e, x, inicio, fim | Balancete | T, exercício da empresa | 404 exercício, 409 hierarquia, 422 intervalo | Disponível |
+| GET | `{X}/relatorios/bp` | BalancoPatrimonialService.emitir | e, x, dataBase | BalancoPatrimonial | T, exercício da empresa | 404 exercício, 409 classificação, 422 data | Disponível |
+| GET | `{X}/relatorios/dre` | DreService.emitir | e, x, inicio, fim | Dre | T, exercício da empresa | 404 exercício, 409 classificação, 422 intervalo | Disponível |
 | POST | `{X}/periodos/{p}/encerramento` | FechamentoContabilService.encerrarPeriodo | e, x, p | PeriodoEncerrado, 200 | A, período do exercício | 404 vínculos, 409 ordem, rascunhos, dezembro ou estado | Disponível |
 | POST | `{X}/encerramento` | FechamentoContabilService.encerrarExercicio, inclui o transporte | e, x | ExercicioEncerrado, 200 | A, origem e sucessor da empresa | 404 exercício, 409 pendências, destino ou estado, 422 classificação ou conta inativa | Disponível |
 | GET | `{X}/continuidade` | Projeção de vínculo e lançamentos técnicos a criar | e, x de origem | ContinuidadeDto | A, origem e sucessor da empresa | 404 exercício ou continuidade | Pendente |
-| GET | `{E}/auditoria` | Consulta autorizada a criar. Escrita localizada no fechamento já existe | e, inicio?, fim?, acao?, entidade?, página, tamanho | Página de EventoDto | A, eventos da empresa | 400 filtros, 422 intervalo | Pendente |
-| GET | `{X}/relatorios/{tipo}/pdf` | Exportador a criar, usando relatórios existentes e consulta de histórico a criar | e, x, tipo, filtros conforme relatório | application/pdf, 200 | A, mesmos escopos do relatório | 404 tipo ou recurso, 409 dados ou PDF integral indisponível, 422 filtros | Pendente |
+| GET | `{E}/auditoria` | AuditoriaConsultaService.consultarEmpresa | e, inicio?, fim?, acao?, entidade?, entidadeId?, pagina?, tamanho? | EventoAuditoria.Pagina | T, eventos da empresa | 400 filtros, 422 intervalo | Disponível |
+| GET | `/auditoria/pessoal` | AuditoriaConsultaService.consultarHistoricoPessoal | empresaId?, inicio?, fim?, acao?, entidade?, entidadeId?, pagina?, tamanho? | EventoAuditoria.Pagina | Sessão ativa, eventos do próprio usuário no escopo autorizado | 400 filtros, 422 intervalo | Disponível |
+| GET | `{X}/relatorios/{tipo}/pdf` | Exportador a criar, usando os serviços de relatórios | e, x, tipo, filtros conforme relatório | application/pdf, 200 | Mesmo escopo do relatório | 404 tipo ou recurso, 409 dados ou PDF integral indisponível, 422 filtros | Pendente |
 
 ### DTOs de entrada e saída
 
@@ -93,12 +94,18 @@ O colaborador pode desenvolver o Plano A em paralelo ao backend. O Plano B é a 
 | `RascunhoEntrada`, `PartidaEntrada` | Rascunho com `exercicioId`, `periodoId`, `data` e `historico`. Partida com `contaId`, `tipo`, `valor` e `historico?`. |
 | `LancamentoResumo`, `LancamentoDto`, `PartidaDto` | Cabeçalho com ID, exercício, período, data, número quando confirmado, origem, status, histórico e ID do original se for estorno. O detalhe acrescenta as partidas com ID, conta, tipo, valor e histórico. |
 | `EstornoEntrada`, `AberturaEntrada` | Estorno com `exercicioDestinoId`, `periodoDestinoId`, `data` e `historico`. Abertura com `periodoId`, `data`, `historico` e `saldos[]` com conta, tipo e valor. Adaptar para `AberturaContabil` no servidor, usando o principal e os IDs da rota. |
-| `ContinuidadeDto`, `EventoDto` | Continuidade com exercícios de origem e destino, data e referências técnicas opcionais. Auditoria com evento, ação, entidade, ID, responsável e instante, com dados anteriores e novos apenas quando autorizados e sanitizados. |
+| `ContinuidadeDto` | Continuidade com exercícios de origem e destino, data e referências técnicas opcionais. |
+| `EventoAuditoria.Pagina` | Página, tamanho, próxima página e eventos. Cada evento traz ID, ação, entidade, referência, autor quando identificado, empresa quando aplicável e instante. Os detalhes anteriores e novos contêm somente os campos permitidos da gravação original. |
+| `LivroRazaoIntegral` | Empresa, exercício, intervalo e lista de livros por conta, com saldo anterior, movimentos, totais e saldo final já apurados. |
 | Relatórios | Reutilizar os records contábeis como base dos DTOs HTTP. Preservar referência e ordem das partidas, saldos assinados, indicadores de equilíbrio e ressalva da migração na DRE. |
 
 O encerramento anual inclui a continuidade na mesma operação. A rota GET é somente consulta do vínculo e referências, inclusive quando o saldo zero dispensou lançamento de abertura. A API não aceitará comandos independentes de transporte ou alteração direta de estado.
 
-A proposta de PDF usa `tipo` entre `historico`, `diario`, `razao`, `balancete`, `bp` e `dre`, com `dataBase` para BP e `inicio` e `fim` para os demais. Para Razão, `contaId` seleciona uma conta. A exportação integral sem `contaId` depende de consulta agregada de todas as contas e paginação de relatório. A emissão do serviço atual é por conta. O histórico completo depende da consulta autorizada de lançamentos. O resultado será um download privado da mesma origem.
+Na rota planejada do Razão, `contaId` seleciona a emissão individual. Sem esse filtro, o controller pode aproveitar `emitirIntegral`, que agrupa saldos anteriores e movimentos em `REPEATABLE READ` e inclui contas analíticas inativas com histórico. A futura exportação pode consumir os saldos já apurados. O histórico completo de lançamentos ainda depende de consulta própria, e os PDFs permanecem planejados.
+
+Para os endpoints de auditoria, use instantes com offset e limites inclusivos. Os filtros de ação e entidade usam os valores persistidos. `pagina` começa em zero, `tamanho` tem padrão 50 e máximo 100 e `temProxima` indica continuação. A ordenação é por instante e UUID decrescentes. A projeção preserva referências e seleciona detalhes por chave e tipo. Textos livres, dados cadastrais sensíveis e eventos anônimos de autenticação ficam fora da resposta.
+
+Diário, Razão, Balancete, BP, DRE e auditoria podem ser consultados pelo titular ativo de empresa arquivada. As escritas continuam exigindo empresa ativa. Consultas operacionais de estoque e patrimônio mantêm a autorização anterior.
 
 Reservar espaços de navegação para estoque, ativos e depreciação. Definir as rotas e DTOs operacionais após validar as regras desses módulos e sua contabilização.
 
@@ -163,4 +170,4 @@ Usar rótulos em português brasileiro, navegação por teclado, foco visível, 
 
 Priorizar um fluxo testável do login à consulta da escrituração. Em 29/11, o cronograma reserva estabilização, implantação definitiva, manual e ensaio. [Decisões e cronograma](decisoes-e-cronograma.md).
 
-Dependem de decisão a arquitetura do Plano A, a seleção da versão definitiva, o ambiente e a origem pública do link, a forma de provisionar usuários de demonstração e o mecanismo de geração de PDFs. A falta de consulta autorizada, cancelamento auditável de rascunho manual e emissão integral do Razão são dependências de implementação. As verificações operacionais do fechamento, a conciliação dos saldos de abertura com estoque e ativos e a auditoria geral permanecem pendentes. A ressalva sobre o formato acadêmico da DRE permanece registrada. [Andamento](andamento.md).
+Dependem de decisão a arquitetura do Plano A, a seleção da versão definitiva, o ambiente e a origem pública do link, a forma de provisionar usuários de demonstração e o mecanismo de geração de PDFs. A integração HTTP deve usar os serviços de consulta do 10C. O cancelamento auditável de rascunho manual e a consulta paginada de lançamentos continuam pendentes. A ressalva sobre o formato acadêmico da DRE permanece registrada. [Andamento](andamento.md).
