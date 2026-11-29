@@ -4,6 +4,9 @@ import br.com.lex.application.contabil.dto.EventoAuditoria.Detalhes;
 import br.com.lex.application.contabil.dto.EventoAuditoria.Filtro;
 import br.com.lex.application.contabil.dto.EventoAuditoria.Pagina;
 import br.com.lex.application.contabil.dto.EventoAuditoria;
+import br.com.lex.domain.contabil.enums.OrigemLancamento;
+import br.com.lex.domain.contabil.enums.StatusLancamento;
+import br.com.lex.domain.contabil.enums.TipoPartida;
 import br.com.lex.domain.contabil.ErroContabil.ParametrosInvalidos;
 import br.com.lex.domain.contabil.ErroContabil.RegraViolada;
 import lombok.RequiredArgsConstructor;
@@ -17,6 +20,7 @@ import tools.jackson.databind.JsonNode;
 
 import java.time.OffsetDateTime;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -40,6 +44,12 @@ public class AuditoriaConsultaService {
             "dataDisponibilidade", "marcoLex", "competencia", "arquivadaEm");
     private static final Set<String> ESTADOS = Set.of("ABERTO", "ENCERRADO", "AGUARDANDO_DISPONIBILIDADE",
             "DISPONIBILIDADE_REGISTRADA");
+    private static final Set<String> ESTADOS_LANCAMENTO = nomes(StatusLancamento.values());
+    private static final Set<String> ORIGENS_LANCAMENTO = nomes(OrigemLancamento.values());
+    private static final Set<String> TIPOS_PARTIDA = nomes(TipoPartida.values());
+    private static final Set<String> ACOES_COM_PARTIDAS = Set.of(
+            "CANCELAR_RASCUNHO_MANUAL", "CANCELAR_RASCUNHO_ESTORNO", "REGISTRAR_SALDOS_INICIAIS");
+    private static final List<String> ATRIBUTOS_EMPRESA = List.of("razaoSocial", "nomeFantasia", "cnpj");
     private static final Pattern UUID_TEXTO = Pattern.compile(
             "[0-9a-fA-F]{8}(?:-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}");
     private static final Pattern DATA_TEXTO = Pattern.compile(
@@ -95,12 +105,16 @@ public class AuditoriaConsultaService {
         parametros.add(limite + 1);
         parametros.add((long) numero * limite);
 
-        List<EventoAuditoria> encontrados = jdbc.query(sql.toString(), (rs, linha) -> new EventoAuditoria(
-                rs.getObject("id", UUID.class), rs.getObject("ocorrido_em", OffsetDateTime.class),
-                rs.getString("acao"), rs.getObject("usuario_id", UUID.class), rs.getObject("empresa_id", UUID.class),
-                rs.getString("entidade"), rs.getObject("entidade_id", UUID.class),
-                detalhes(rs.getString("dados_anteriores")), detalhes(rs.getString("dados_novos"))),
-                parametros.toArray());
+        List<EventoAuditoria> encontrados = jdbc.query(sql.toString(), (rs, linha) -> {
+            String acao = rs.getString("acao");
+            String entidade = rs.getString("entidade");
+            JsonNode anterior = lerDetalhes(rs.getString("dados_anteriores"));
+            JsonNode novo = lerDetalhes(rs.getString("dados_novos"));
+            return new EventoAuditoria(rs.getObject("id", UUID.class), rs.getObject("ocorrido_em", OffsetDateTime.class),
+                    acao, rs.getObject("usuario_id", UUID.class), rs.getObject("empresa_id", UUID.class),
+                    entidade, rs.getObject("entidade_id", UUID.class), detalhes(anterior, entidade, acao, null),
+                    detalhes(novo, entidade, acao, anterior));
+        }, parametros.toArray());
         boolean temProxima = encontrados.size() > limite;
         return new Pagina(numero, limite, temProxima, encontrados.subList(0, Math.min(limite, encontrados.size())));
     }
@@ -123,11 +137,15 @@ public class AuditoriaConsultaService {
         return texto;
     }
 
-    private Detalhes detalhes(String gravado) {
-        if (gravado == null) {
+    private JsonNode lerDetalhes(String gravado) {
+        return gravado == null ? null
+                : json.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(gravado);
+    }
+
+    private static Detalhes detalhes(JsonNode no, String entidade, String acao, JsonNode anterior) {
+        if (no == null) {
             return null;
         }
-        JsonNode no = json.reader().with(DeserializationFeature.USE_BIG_DECIMAL_FOR_FLOATS).readTree(gravado);
         if (no.isArray()) {
             List<Map<String, String>> competencias = new ArrayList<>();
             for (JsonNode item : no) {
@@ -135,10 +153,54 @@ public class AuditoriaConsultaService {
                     competencias.add(campos(item));
                 }
             }
-            return competencias.isEmpty() ? null : new Detalhes(Map.of(), competencias);
+            return competencias.isEmpty() ? null : new Detalhes(Map.of(), competencias, List.of());
         }
         Map<String, String> campos = campos(no);
-        return campos.isEmpty() ? null : new Detalhes(campos, List.of());
+        List<Map<String, String>> partidas = List.of();
+        if ("LANCAMENTO_CONTABIL".equals(entidade) || "PARTIDA_CONTABIL".equals(entidade)) {
+            selecionarTexto(no, campos, Set.of("status", "statusOriginal"), ESTADOS_LANCAMENTO::contains);
+            selecionarTexto(no, campos, Set.of("origem"), ORIGENS_LANCAMENTO::contains);
+            if ("PARTIDA_CONTABIL".equals(entidade)) {
+                campos.putAll(partida(no));
+            } else if (ACOES_COM_PARTIDAS.contains(acao) && no.path("partidas").isArray()) {
+                partidas = new ArrayList<>();
+                for (JsonNode item : no.path("partidas")) {
+                    var dados = partida(item);
+                    if (dados.size() == 4) {
+                        partidas.add(dados);
+                    }
+                }
+            }
+        } else if ("produto_estoque".equals(entidade)) {
+            if ("CADASTRAR_PRODUTO".equals(acao)) {
+                selecionarTexto(no, campos, Set.of("codigo", "descricao", "unidade"), valor -> !valor.isBlank());
+            }
+            if (no.path("ativo").isBoolean()) {
+                campos.put("ativo", no.path("ativo").toString());
+            }
+        } else if ("EMPRESA".equals(entidade) && "ATUALIZAR_EMPRESA".equals(acao)
+                && anterior != null && anterior.isObject() && no.isObject()) {
+            for (String atributo : ATRIBUTOS_EMPRESA) {
+                if (!no.path(atributo).equals(anterior.path(atributo))) {
+                    campos.put(atributo + "Alterado", "true");
+                }
+            }
+        }
+        return campos.isEmpty() && partidas.isEmpty() ? null : new Detalhes(campos, List.of(), partidas);
+    }
+
+    private static Map<String, String> partida(JsonNode no) {
+        Map<String, String> dados = new HashMap<>();
+        selecionarTexto(no, dados, Set.of("id", "contaId"), valor -> UUID_TEXTO.matcher(valor).matches());
+        selecionarTexto(no, dados, Set.of("tipo"), TIPOS_PARTIDA::contains);
+        if (no.path("valor").isNumber()) {
+            dados.put("valor", no.path("valor").decimalValue().toPlainString());
+        }
+        return dados;
+    }
+
+    private static Set<String> nomes(Enum<?>[] valores) {
+        return Set.copyOf(Arrays.stream(valores).map(Enum::name).toList());
     }
 
     private static Map<String, String> campos(JsonNode no) {

@@ -1,6 +1,6 @@
 # LEX — Preparação da integração web
 
-Contratos consolidados após a revisão definitiva do 11B em 29/11/2026. A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026.
+Contratos consolidados após a aprovação técnica do backend em 29/11/2026. A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026.
 
 ## Estrutura atual
 
@@ -15,21 +15,11 @@ Contratos consolidados após a revisão definitiva do 11B em 29/11/2026. A meta 
 | Ferramentas | Java 21.0.10, Node 24.22.1 e npm 11.19.1 acessíveis, com Node e npm fornecidos pelo ambiente da IDE. Clientes Docker e Compose encontrados. Não foi verificada a disponibilidade do daemon nem de um ambiente externo. |
 | Implantação | Nenhum Dockerfile, Compose, pipeline ou manifesto de hospedagem versionado foi encontrado. O JAR executável do Spring Boot e o PostgreSQL são a base reaproveitável. |
 
-A suíte integral do 11B aprovou 249 testes em PostgreSQL 18.4, com schema V15. O checkpoint publicado do 11A é `91d6a2e`. O 11B está apto para commit, e a próxima etapa é a validação integral do backend. [Andamento](andamento.md).
+A suíte integral da base `5157c6f` com a correção local do 12A aprovou 253 testes em PostgreSQL 18.4, schema V15. [Validação do backend](validacao-backend.md)
 
-## Arquitetura preferencial do Plano B
+## Arquitetura do Plano B
 
-**Spring MVC e Thymeleaf para a contingência, com API REST e páginas sob a mesma origem HTTPS.** Renderizar navegação, formulários e tabelas no servidor. Usar JavaScript pontual para adicionar partidas, atualizar totais visíveis ou buscar dados pela API de mesma origem, mantendo cálculo e validação definitivos no servidor. Controllers de página e REST devem chamar os mesmos serviços de aplicação. A renderização de página pode chamar os serviços diretamente. O Spring Boot já oferece suporte aos templates e recursos estáticos no classpath. [Referência do Spring Boot](https://docs.spring.io/spring-boot/reference/web/servlet.html).
-
-| Critério | MVC e Thymeleaf | React + TypeScript |
-| --- | --- | --- |
-| Prazo e integração | Aproveita as dependências existentes. Um build e formulários server-side simplificam o primeiro fluxo integrado. | Node está disponível, mas seria preciso criar o projeto, build, roteamento, clientes HTTP, formulários, tratamento de sessão e integração dos artefatos. |
-| Manutenção | Adequado aos fluxos com formulários e relatórios. Mantém regras no Java e requer pouco código no navegador. | Tipagem e componentes favorecem interações complexas. Requer manter dependências e sincronizar tipos com o contrato HTTP. |
-| Sessão | Sessão no servidor, CSRF em formulários e em requisições JavaScript. | Pode compartilhar a mesma sessão e origem se o build estático for servido pelo Spring ou por proxy. Exige tratar token CSRF, renovação de sessão e navegação no cliente. |
-| Acessibilidade | HTML semântico e navegação de página oferecem uma base simples para teclado, foco e mensagens de erro. | Também suporta HTML semântico. Estados assíncronos, foco e transições de rota precisam de atenção explícita. |
-| Implantação | Código Java, templates e recursos em um único JAR. | Uma origem continua possível, mas é necessário empacotar o build estático, definir o fallback de rotas e preservar a distinção entre rotas da interface e da API. |
-
-O colaborador pode desenvolver o Plano A em paralelo ao backend. O Plano B é a contingência do desenvolvedor principal e só começa após a conclusão e validação integral do backend. Sua preferência é HTML5, CSS3 e JavaScript com Thymeleaf e Spring MVC. Ambos compartilham backend, contratos HTTP, regras contábeis e identidade oficial. A escolha ocorre antes da estabilização final por funcionamento, cobertura, acessibilidade e prontidão para implantação. [Guia frontend](guia-frontend.md).
+O Plano B tornou-se necessário pela ausência de desenvolvimento verificável no Plano A. A interface será construída em **React + TypeScript**, com **Codex** como ferramenta principal. Antigravity fica fora do fluxo atual. A interface consome a API REST com sessão no servidor e CSRF. A mesma origem HTTPS é a preferência. O 13A detalhará a entrega dos estáticos, o roteamento e o fallback das páginas.
 
 ## Contratos HTTP implementados
 
@@ -136,7 +126,22 @@ A API contábil retorna `application/problem+json` com `status`, `title`, `code`
 
 `DELETE L` cancela somente rascunho `MANUAL` sem número e sem dados de confirmação, com ou sem partidas. Recurso indisponível retorna `404` e estado ou origem incompatível retorna `409`. A exclusão das partidas, do cabeçalho e a auditoria formam uma transação. O comando não consome numeração nem altera saldos. Depois de cancelar o último rascunho da competência, o fechamento pode prosseguir se as outras condições forem atendidas. Para desistir de um rascunho de estorno, use `DELETE E/estornos/{estornoId}`.
 
-O evento `CANCELAR_RASCUNHO_MANUAL` pode ser recuperado por `acao` e pelo `entidadeId` original em `GET E/auditoria`. O evento identifica empresa, responsável e instante. Em `anteriores.campos`, expõe `exercicioId`, `periodoId`, `dataContabil` e `quantidadePartidas`. A auditoria persistida guarda IDs, contas, tipos e valores das partidas removidas. A resposta pública omite os detalhes individuais. Históricos livres ficam fora desse registro.
+### Histórico empresarial e pessoal
+
+Use `GET E/auditoria` para eventos da empresa e `GET /api/v1/auditoria/pessoal` para eventos do próprio usuário. A segunda rota aceita `empresaId` opcional. Ambas aceitam `inicio` e `fim` inclusivos em ISO 8601 com offset, `acao`, `entidade`, `entidadeId`, `pagina` e `tamanho`. A página começa em zero, com tamanho padrão 50 e máximo 100. Siga `temProxima`. A ordenação é decrescente por instante e UUID. O titular ativo mantém acesso ao histórico de empresas arquivadas.
+
+| Entidade | Ações e referência de filtro |
+|---|---|
+| `LANCAMENTO_CONTABIL` | `CRIAR_RASCUNHO_MANUAL`, `CONFIRMAR_LANCAMENTO_MANUAL`, `REGISTRAR_SALDOS_INICIAIS`, `CRIAR_RASCUNHO_ESTORNO`, `CONFIRMAR_ESTORNO_MANUAL`, `CANCELAR_RASCUNHO_ESTORNO` e `CANCELAR_RASCUNHO_MANUAL`. Use o UUID do lançamento ou estorno em `entidadeId`. |
+| `PARTIDA_CONTABIL` | `INCLUIR_PARTIDA` e `REMOVER_PARTIDA`. Use o UUID da partida em `entidadeId`. `campos.lancamentoId` identifica o vínculo. |
+| `produto_estoque` | `CADASTRAR_PRODUTO` e `ALTERAR_ATIVIDADE_PRODUTO`. O cadastro expõe código, descrição, unidade e atividade. A atividade só gera evento quando muda. |
+| `EMPRESA` | `ATUALIZAR_EMPRESA` inclui em `novos.campos` os indicadores `razaoSocialAlterado`, `nomeFantasiaAlterado` e `cnpjAlterado` quando pertinentes. Os valores cadastrais ficam protegidos. |
+
+Os eventos anteriores de cadastro, calendário, estoque, patrimônio, depreciação, fechamento, continuidade e autenticação continuam consultáveis conforme o escopo de cada evento. Cada item contém UUID, ação, entidade, referência, instante com offset, usuário e empresa quando aplicável. `anteriores` e `novos` são nulos ou objetos com `campos` (mapa de strings) e `competencias` (lista de mapas de strings). `partidas` é uma lista opcional dentro desses objetos. Cada item contém `id` e `contaId` como strings UUID, `tipo` igual a `DEBITO` ou `CREDITO` e `valor` como string decimal. A lista aparece somente se houver itens projetáveis, nos cancelamentos de rascunho e no registro de saldos iniciais. A paginação é de eventos. As partidas de cada evento retornam juntas.
+
+Para recuperar uma partida removida, use `GET E/auditoria?acao=REMOVER_PARTIDA&entidadeId={partidaId}` e leia `anteriores.campos` para recuperar `lancamentoId`, `contaId`, `tipo` e `valor`. Para um estorno cancelado, use `GET /api/v1/auditoria/pessoal?empresaId={empresaId}&acao=CANCELAR_RASCUNHO_ESTORNO&entidadeId={estornoId}` e leia `anteriores.campos.lancamentoOriginalId` e `anteriores.partidas`. A referência continua válida como evidência histórica quando a consulta à entidade retorna `404`.
+
+A API seleciona chaves e tipos explícitos e protege históricos livres, valores cadastrais, senhas, hashes, tokens e identificadores de sessão. Preserve a precisão monetária até a formatação no navegador. Operações anteriores ao 12A aparecem quando já possuíam evento.
 
 ### Rotas dispensadas e limitações
 
@@ -245,19 +250,19 @@ Usar rótulos em português brasileiro, navegação por teclado, foco visível, 
 
 ## Implantação e demonstração
 
-1. Após a implementação da web, validar o mesmo conteúdo com `.\scripts\test.ps1`, que verifica o destino `lex_test`. Em seguida, empacotar com `.\mvnw.cmd -DskipTests package`, mantendo a execução da suíte no script seguro. Templates e estáticos entram no JAR. A configuração recomendada prescinde de um build Node. Se for escolhido React, gerar o build estático em etapa separada e servir o resultado pelo Spring ou pelo mesmo proxy de HTTPS.
+1. Após a implementação da web, validar o backend com `.\scripts\test.ps1`, que verifica o destino `lex_test`. Empacotar com `.\mvnw.cmd -DskipTests package` e integrar o build estático de React conforme a topologia definida no 13A. Validar o conjunto pela origem de demonstração.
 2. Configurar banco PostgreSQL exclusivo para demonstração, persistente e separado de desenvolvimento e testes. Configurar explicitamente `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`, para evitar o fallback local. Desabilitar logs SQL desnecessários no perfil de demonstração. A linha de base validada é PostgreSQL 18.4, schema V15.
 3. Aplicar e validar V1–V15 no primeiro provisionamento ou atualizar a partir da versão existente. Preservar checksums das migrations aplicadas e manter backup antes do upgrade. Definir credenciais e privilégios das roles no ambiente aprovado.
 4. Publicar em origem única HTTPS com banco e backend em rede privada. Usar a configuração padrão de cookie `Secure` e reservar o perfil `local` ao desenvolvimento HTTP. O padrão ignora cabeçalhos encaminhados. Se a hospedagem exigir recuperar o IP original, permitir acesso ao backend somente pelos proxies autorizados, remover no proxy os cabeçalhos encaminhados enviados pelo cliente e inserir os valores confiáveis. Configurar o Tomcat para confiar somente nos proxies efetivos da topologia. Alunos atrás de um mesmo NAT continuam compartilhando IP, mesmo com o proxy configurado corretamente. Aferir o uso simultâneo da turma no ambiente escolhido, considerando CPU, cotas, timeouts e respostas `429`. [Spring Boot — proxy](https://docs.spring.io/spring-boot/4.1/how-to/webserver.html) · [Tomcat — Remote IP Valve](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Remote_IP_Valve).
 5. Validar também um ambiente local com Java e PostgreSQL como contingência para o ensaio. Docker e Compose são opções de empacotamento a verificar na implantação. A entrega ainda depende de link acessível e manual. [Requisitos acadêmicos](requisitos-academicos.md).
 
-## Ordem recomendada e dependências
+## Plano do incremento 13
 
-| Data | Sequência proposta |
-| --- | --- |
-| 27/11 | Iniciar pelo incremento 7A de estoque PEPS, previsto para ser antecipado na janela de trabalho até as 02h00. Ativos e depreciação seguem na etapa operacional. Assim que o fluxo básico estiver disponível, preparar autenticação, escopo por empresa, DTOs de transporte e erros. O Plano A pode preparar navegação e o fluxo de lançamento em paralelo. |
-| 28/11 | Integrar login, empresa, plano, calendário, abertura, rascunhos, partidas e confirmação. Em seguida integrar estorno, relatórios, fechamento, telas operacionais, histórico e PDFs. Preparar implantação inicial e validar o fluxo ponta a ponta no ambiente de demonstração. |
+| Etapa | Escopo |
+|---|---|
+| 13A | Fundação técnica, Design System, autenticação, navegação e contexto empresarial. |
+| 13B | Escrituração, plano de contas, abertura, lançamentos, relatórios e PDFs. |
+| 13C | Estoque, patrimônio, depreciação, operações integradas, fechamento, conciliação e auditoria. |
+| 13D | Validação integrada, revisão visual, IHC, acessibilidade e responsividade. |
 
-Priorizar um fluxo testável do login à consulta da escrituração. Em 29/11, o cronograma reserva estabilização, implantação definitiva, manual e ensaio. [Decisões e cronograma](decisoes-e-cronograma.md).
-
-Dependem de decisão a arquitetura do Plano A, a seleção da versão definitiva, o ambiente e a origem pública do link, a forma de provisionar usuários de demonstração e o mecanismo de geração de PDFs. A integração HTTP usa os serviços de consulta do 10C e os complementos do 11A. O Plano A pode seguir em paralelo. O Plano B começa após a validação integral do backend. A ressalva sobre o formato acadêmico da DRE permanece registrada. [Andamento](andamento.md).
+O aceite da interface exige qualidade visual profissional, identidade conforme o manual oficial do LEX, navegação intuitiva, heurísticas de usabilidade, operação por teclado, foco visível, feedback e prevenção de erros. WCAG 2.2 AA orienta a verificação de acessibilidade. A conformidade depende de avaliação da interface integrada. O produto entregue usa a API real, preserva precisão monetária e dispensa dados simulados. [Identidade visual](identidade-visual.md) · [Manual oficial](Manual_Identidade_Visual_LEX.pdf)

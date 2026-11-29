@@ -1,5 +1,7 @@
 package br.com.lex.application.contabil.dto;
 
+import com.fasterxml.jackson.annotation.JsonInclude;
+
 import java.time.OffsetDateTime;
 import java.util.List;
 import java.util.Map;
@@ -9,10 +11,12 @@ public record EventoAuditoria(UUID id, OffsetDateTime ocorridoEm, String acao, U
                              UUID empresaId, String entidade, UUID entidadeId,
                              Detalhes anteriores, Detalhes novos) {
 
-    public record Detalhes(Map<String, String> campos, List<Map<String, String>> competencias) {
+    public record Detalhes(Map<String, String> campos, List<Map<String, String>> competencias,
+                           @JsonInclude(JsonInclude.Include.NON_EMPTY) List<Map<String, String>> partidas) {
         public Detalhes {
             campos = Map.copyOf(campos);
             competencias = competencias.stream().map(Map::copyOf).toList();
+            partidas = partidas.stream().map(Map::copyOf).toList();
         }
     }
 

@@ -387,7 +387,7 @@ class FechamentoContabilServiceTest {
     @Test
     void reverteEncerramentoEAberturaQuandoConfirmacaoDoTransporteFalha() {
         comCenario((schema, c) -> {
-            executar(schema, () -> {
+            long eventosAntes = executar(schema, () -> {
                 confirmar(c, rascunho(c, c.calendario(), JANEIRO, CAIXA, RECEITA, "20.00"));
                 fecharJaneiro(c);
                 completarAnoDaFixture(c);
@@ -395,7 +395,7 @@ class FechamentoContabilServiceTest {
                         alter table lancamento_contabil add constraint teste_bloquear_transporte
                         check (origem <> 'ABERTURA' or status <> 'CONFIRMADO')
                         """);
-                return null;
+                return jdbc.queryForObject("select count(*) from auditoria_evento", Long.class);
             });
             assertThatThrownBy(() -> executar(schema, () -> fecharAno(c)))
                     .isInstanceOf(DataIntegrityViolationException.class).hasStackTraceContaining("teste_bloquear_transporte");
@@ -407,7 +407,10 @@ class FechamentoContabilServiceTest {
                 assertThat(jdbc.queryForObject("select count(*) from lancamento_contabil", Long.class)).isEqualTo(1L);
                 assertThat(jdbc.queryForObject("select count(*) from partida_contabil", Long.class)).isEqualTo(2L);
                 assertThat(jdbc.queryForObject("select ultimo_numero from sequencia_lancamento", Long.class)).isEqualTo(1L);
-                assertThat(jdbc.queryForObject("select count(*) from auditoria_evento", Long.class)).isEqualTo(1L);
+                assertThat(jdbc.queryForObject("select count(*) from auditoria_evento", Long.class))
+                        .isEqualTo(eventosAntes);
+                assertThat(jdbc.queryForObject("select count(*) from auditoria_evento where acao = 'ENCERRAR_PERIODO'",
+                        Long.class)).isEqualTo(1L);
                 return null;
             });
         });
@@ -572,6 +575,8 @@ class FechamentoContabilServiceTest {
                 prepararAnoParaContinuidade(atual);
                 return atual;
             });
+            long eventosAntes = executar(schema,
+                    () -> jdbc.queryForObject("select count(*) from auditoria_evento", Long.class));
             assertThatThrownBy(() -> executar(schema, () -> cadastrarAno(c.empresa(), 2029)))
                     .satisfies(erro -> conferirConstraint(erro, "23514", "ck_exercicio_lacuna_legada"))
                     .hasMessageContaining("2027 a 2027 (entre 2026 e 2028)");
@@ -583,7 +588,10 @@ class FechamentoContabilServiceTest {
                 assertThat(statusPeriodo(c.calendario().dezembro())).isEqualTo("ABERTO");
                 assertThat(jdbc.queryForObject("select count(*) from lancamento_contabil", Long.class)).isEqualTo(1L);
                 assertThat(jdbc.queryForObject("select ultimo_numero from sequencia_lancamento", Long.class)).isEqualTo(1L);
-                assertThat(jdbc.queryForObject("select count(*) from auditoria_evento", Long.class)).isEqualTo(1L);
+                assertThat(jdbc.queryForObject("select count(*) from auditoria_evento", Long.class))
+                        .isEqualTo(eventosAntes);
+                assertThat(jdbc.queryForObject("select count(*) from auditoria_evento where acao = 'ENCERRAR_PERIODO'",
+                        Long.class)).isEqualTo(1L);
                 assertThat(jdbc.queryForObject("""
                         select count(*) from flyway_schema_history where version='12' and success
                         """, Long.class)).isEqualTo(1L);

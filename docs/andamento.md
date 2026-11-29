@@ -1,10 +1,10 @@
 # LEX — Andamento e passagem de contexto
 
-Atualização em 29/11/2026, após a revisão definitiva do incremento 11B. Meta interna em 30/11/2026 e prazo acadêmico em 02/12/2026.
+Atualização em 29/11/2026, após a aprovação técnica do backend nos incrementos 12 e 12A. Meta interna em 30/11/2026 e prazo acadêmico em 02/12/2026.
 
 ## 1. Base verificada
 
-- O 8B foi publicado em `c01c9cc`, o 9A em `bc0ef2d`, o 9B em `f2856b1`, o 10A em `0e0fabe` e o 10B em `8a90cfb`. O 10C foi publicado em `a9acb7a05b48c9cff2a4eb9714bb943451734b3c` e o 11A em `91d6a2eaf9562204a99a6df4939975248aae8274`. As referências locais `HEAD`, `main`, `origin/main` e `origin/HEAD` coincidem no 11A. O 11B está apto para commit na árvore de trabalho.
+- O checkpoint publicado é o 11B, `5157c6f95b11184e68e08f58df02964fd2046b8f`. As referências locais `HEAD`, `main`, `origin/main` e `origin/HEAD` coincidem nesse checkpoint. A base técnica validada inclui a correção de auditoria do 12A na árvore de trabalho e a correção editorial do aviso de licenciamento.
 - O 6E foi concluído e publicado em `d2ca25a`, com a estratégia de contingência frontend e os atributos para arquivos binários. O 7A foi concluído e publicado em `23ed409`, com a estrutura de estoque PEPS e a V8. Na revisão do 7B, `HEAD` e a referência local `origin/main` apontavam para `23ed409`. O 7B foi concluído e validado na árvore de trabalho.
 - O 7B foi publicado em `a98a22e`, checkpoint de `HEAD` e da referência local `origin/main` na revisão do 8A. O 8A foi concluído e validado na árvore de trabalho, com aquisição patrimonial integrada e schema V9.
 - O 8A foi publicado em `b7684c4` (`feat: implement asset management and acquisition accounting`), checkpoint da revisão do 8B.
@@ -15,6 +15,8 @@ Atualização em 29/11/2026, após a revisão definitiva do incremento 11B. Meta
 - No incremento 6, foram compiladas 50 fontes principais e 15 fontes de teste. Flyway V1–V7 validado, schema `public` na V7 e Hibernate em `ddl-auto: validate`.
 
 ## 2. Evidência de regressão
+
+A execução integral do 12A pelo desenvolvedor terminou em 29/11/2026 às 02:53:07 (UTC−03:00), em 06:11 min, com `BUILD SUCCESS`. Os 21 relatórios Surefire somam **253 testes aprovados, zero falhas, erros ou ignorados**. Foram compiladas 112 fontes principais e 22 de teste. O alvo foi PostgreSQL 18.4 em `lex_test`, schema V15. Os quatro novos testes MVC cobrem exclusões, histórico empresarial e pessoal, abertura, confirmação, estorno, catálogo, isolamento e rollback. [Validação do backend](validacao-backend.md)
 
 A execução integral do 11B pelo desenvolvedor terminou em 29/11/2026 às 01:44:01 (UTC−03:00), em 05:56 min, com `BUILD SUCCESS`. Os **21 relatórios Surefire** confirmam **249 testes aprovados**, com zero falhas, erros ou ignorados. São 246 testes anteriores e três novos testes MVC de PDF. `ApiContabilWebTest` passou em 12/12, `AutenticacaoWebTest` em 16/16 e `LimiteAutenticacaoTest` em 3/3. As 112 fontes principais e 22 fontes de teste correspondem às classes compiladas antes dos relatórios. A execução usou PostgreSQL 18.4 em `lex_test`, com schema V15 e classpath sem Brotli4j. O registro `DataIntegrityViolationException` e o aviso `uk_empresa_cnpj` correspondem, respectivamente, à falha de auditoria induzida e à duplicidade cadastral dos testes existentes.
 
@@ -345,12 +347,16 @@ Os testes do 7A usam partidas de fixture para satisfazer o vínculo obrigatório
 
 ### Contratos e garantias do incremento 11B
 
-- O 11B está tecnicamente concluído e aprovado para commit na árvore de trabalho. O último checkpoint publicado é o 11A, `91d6a2eaf9562204a99a6df4939975248aae8274`. Os 58 contratos anteriores e o cancelamento auditado de rascunhos manuais foram preservados. O total é de 64 endpoints.
+- O 11B foi publicado em `5157c6f95b11184e68e08f58df02964fd2046b8f`. Os 58 contratos anteriores e o cancelamento auditado de rascunhos manuais foram preservados. O total é de 64 endpoints.
 - As seis exportações RA22–RA27 são Histórico integral dos lançamentos, Diário, Razão integral, Balancete, Balanço Patrimonial e DRE. O Razão por conta usa a mesma rota, com `contaId`. Os downloads exigem sessão ativa e titularidade e estão disponíveis para leitura histórica em empresas arquivadas. O retorno de sucesso é `200 application/pdf`, com anexo e `Cache-Control: no-store`. [Integração web](integracao-web.md#downloads-pdf-do-11b)
 - O Histórico abrange um exercício ou intervalo dentro dele, com consultas agrupadas em `REPEATABLE READ` e sem paginação. Inclui rascunhos persistidos identificados como não escriturados. Rascunhos excluídos ficam identificáveis pela auditoria. O Diário usa a escrituração efetiva. Livros e demonstrações reutilizam saldos, valores, totais e resultados dos serviços oficiais.
 - OpenPDF 3.0.6 e o módulo de fontes da mesma versão usam a opção MPL 2.0 do licenciamento duplo. A Liberation Sans usa SIL OFL 1.1. O logo oficial, idêntico à arte do repositório, fica no classpath. Os avisos estão em `META-INF/lex-third-party-notices.txt`. O classpath final exclui Brotli4j e os binários nativos correspondentes.
 - O PDF é composto em memória após a consulta, antes do envio. O consumo cresce com o volume. A fonte é incorporada, e caracteres fora da sua cobertura produzem `422`. A revisão conferiu a paginação e a legibilidade em páginas renderizadas das oito amostras fictícias em `target/amostras-pdf`. A última execução integral recriou essas amostras. A verificação de empacotamento pertence à execução anterior, pois o `clean test` posterior removeu o JAR.
-- A implementação funcional do backend está concluída. A próxima etapa é o **incremento 12 — Validação integral do backend**. O Plano A pode prosseguir em paralelo. O Plano B permanece condicionado à conclusão dessa validação.
+### Validação dos incrementos 12 e 12A
+
+- O incremento 12 considerou o backend impedido pela perda de trilha de modificações, em especial partidas removidas e rascunhos de estorno cancelados, com impacto em RA09 e RA21.
+- O 12A grava eventos na mesma transação da escrituração manual, abertura, estorno manual e alterações de catálogo. As consultas empresarial e pessoal recuperam dados contábeis de exclusões sem depender da entidade removida. Os eventos antigos foram preservados e o histórico de operações anteriores sem registro continua incompleto.
+- Parecer definitivo em 29/11/2026: **APTO PARA INTEGRAÇÃO E PREPARAÇÃO DA IMPLANTAÇÃO**. São 64 endpoints, V1–V15 preservadas e JAR executável empacotado offline com o código corrigido. Frontend, validação integrada, hospedagem, capacidade no ambiente público, link e manual continuam pendentes. A ausência do modelo de DRE do professor limita a conferência externa. [Matriz e parecer](validacao-backend.md)
 
 
 ## 4. Ambiente de execução
@@ -379,13 +385,11 @@ O modo padrão do script foi validado nas suítes de 68, 87, 92, 97, 105, 110, 1
 
 ## 5. Próxima etapa e contingência frontend — 29/11/2026
 
-O 11B está tecnicamente concluído na árvore de trabalho. O próximo incremento é o 12, Validação integral do backend.
+O próximo incremento é o **13A — Fundação do frontend pelo Plano B**.
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
-O 6E registra a decisão do desenvolvedor de manter duas iniciativas de frontend. O **Plano A** fica com o colaborador e o **Plano B** com o desenvolvedor principal, como contingência. As duas versões compartilham o backend, os contratos de API, as regras contábeis e a identidade oficial. Para o Plano B, a preferência é Thymeleaf, HTML5, CSS3 e JavaScript, com Spring MVC, API REST, sessão no servidor e uma mesma origem HTTPS em um único JAR. O Plano B prioriza cobertura funcional, acessibilidade, integração, estabilidade e prazo. [Integração web](integracao-web.md).
-
-O Plano A pode avançar em paralelo ao backend. O Plano B só começa após a conclusão e validação integral do backend. As branches propostas são `feat/frontend-colaborador` e `feat/frontend-contingencia`. As fixtures fictícias devem ser identificadas, os diffs revisados e a integração na `main` controlada. A versão definitiva será selecionada antes da estabilização final pela cobertura dos requisitos e pelo funcionamento demonstrado em fluxos reais. [Guia frontend](guia-frontend.md).
+O Plano A foi atribuído ao colaborador. Sem desenvolvimento verificável, o desenvolvedor confirmou o **Plano B** em React + TypeScript, com Codex como ferramenta principal e Antigravity fora do fluxo atual. A implantação em mesma origem HTTPS é a preferência a detalhar no 13A. [Sequência e critérios do incremento 13](integracao-web.md#plano-do-incremento-13)
 
 O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da identidade visual. O PNG principal corresponde à imagem raster da página 3. Tokens e componentes adicionais são propostas técnicas. Matriz vetorial, transparência, versões finais monocromática e negativa e favicon continuam pendentes. [Manual oficial](Manual_Identidade_Visual_LEX.pdf) · [Identidade visual para web](identidade-visual.md).
 
@@ -438,5 +442,6 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 - 29/11 — 11A validado com 246 testes, cancelamento auditado de rascunhos manuais e 58 endpoints. Revisão definitiva apta para commit. Próximo incremento: 11B, Exportação PDF.
 
 - 29/11 — 11B revisado e apto para commit com 249 testes, 64 endpoints e seis exportações obrigatórias. Próximo incremento 12, Validação integral do backend.
+- 29/11 — 12 identificou impedimento de auditoria. 12A complementou a trilha, passou na suíte integral de 253 testes e teve empacotamento offline confirmado. Próximo incremento 13A pelo Plano B.
 
 Fontes consultadas incluem o planejamento de 22/11, os registros de desenvolvimento fornecidos pelo desenvolvedor e os relatórios Surefire locais conferidos em 28 e 29/11.

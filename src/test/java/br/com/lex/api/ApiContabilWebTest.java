@@ -317,7 +317,10 @@ class ApiContabilWebTest {
                 .andExpect(jsonPath("$.eventos[0].anteriores.campos.exercicioId").value(c.exercicioId()))
                 .andExpect(jsonPath("$.eventos[0].anteriores.campos.periodoId").value(c.periodoId()))
                 .andExpect(jsonPath("$.eventos[0].anteriores.campos.quantidadePartidas").value("1"))
-                .andExpect(jsonPath("$.eventos[0].anteriores.campos.partidas").doesNotExist());
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.partidas").doesNotExist())
+                .andExpect(jsonPath("$.eventos[0].anteriores.partidas[0].contaId").value(c.conta("1.1.01.001")))
+                .andExpect(jsonPath("$.eventos[0].anteriores.partidas[0].tipo").value("DEBITO"))
+                .andExpect(jsonPath("$.eventos[0].anteriores.partidas[0].valor").value("10.25"));
 
         String confirmado = criarRascunho(titular, c);
         incluirPartidasBalanceadas(titular, c, confirmado);
@@ -392,6 +395,177 @@ class ApiContabilWebTest {
                         .andExpect(jsonPath("$.partidas.length()").value(2));
             }
         }
+    }
+
+    @Test
+    void recuperaPartidaRemovidaNasDuasConsultasDepoisDoCancelamentoDoRascunho() throws Exception {
+        Sessao titular = entrar();
+        Sessao outro = entrar();
+        Cenario c = empresa(titular);
+        String lancamento = criarRascunho(titular, c);
+        String lancamentoId = lancamento.substring(lancamento.lastIndexOf('/') + 1);
+        String caixa = c.conta("1.1.01.001");
+        String valor = "12345678901234567.89";
+        String partidaId = corpo(enviar(post(lancamento + "/partidas"), titular,
+                Map.of("contaId", caixa, "tipo", "DEBITO", "valor", valor, "historico", "Texto privado"))
+                .andExpect(status().isCreated())).path("id").asString();
+
+        String auditoria = c.empresa() + "/auditoria";
+        evento(auditoria, titular, "CRIAR_RASCUNHO_MANUAL", lancamentoId)
+                .andExpect(jsonPath("$.eventos[0].novos.campos.status").value("RASCUNHO"));
+        evento(auditoria, titular, "INCLUIR_PARTIDA", partidaId)
+                .andExpect(jsonPath("$.eventos[0].novos.campos.valor").value(valor));
+        enviar(delete(lancamento + "/partidas/" + partidaId), titular, null).andExpect(status().isNoContent());
+        enviar(delete(lancamento), titular, null).andExpect(status().isNoContent());
+        enviar(get(lancamento), titular, null).andExpect(status().isNotFound());
+
+        evento(auditoria, titular, "REMOVER_PARTIDA", partidaId)
+                .andExpect(jsonPath("$.eventos[0].entidadeId").value(partidaId))
+                .andExpect(jsonPath("$.eventos[0].empresaId").value(c.id()))
+                .andExpect(jsonPath("$.eventos[0].usuarioId").value(titular.usuarioId()))
+                .andExpect(jsonPath("$.eventos[0].ocorridoEm").isNotEmpty())
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.lancamentoId").value(lancamentoId))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.exercicioId").value(c.exercicioId()))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.periodoId").value(c.periodoId()))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.contaId").value(caixa))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.tipo").value("DEBITO"))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.valor").value(valor))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.historico").doesNotExist());
+        evento(BASE + "/auditoria/pessoal", titular, "REMOVER_PARTIDA", partidaId)
+                .andExpect(jsonPath("$.eventos[0].usuarioId").value(titular.usuarioId()))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.valor").value(valor));
+        evento(BASE + "/auditoria/pessoal", titular, "INCLUIR_PARTIDA", partidaId);
+        enviar(get(auditoria).param("entidadeId", partidaId), outro, null).andExpect(status().isNotFound());
+        enviar(get(BASE + "/auditoria/pessoal").param("entidadeId", partidaId), outro, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos").isEmpty());
+    }
+
+    @Test
+    void auditaAberturaConfirmacaoECicloDoEstornoManual() throws Exception {
+        Sessao titular = entrar();
+        Cenario c = empresa(titular);
+        String auditoria = c.empresa() + "/auditoria";
+        String aberturaId = corpo(enviar(post(c.exercicio() + "/saldos-iniciais"), titular,
+                Map.of("periodoId", c.periodoId(), "data", DATA, "historico", "Saldos iniciais",
+                        "saldos", List.of(partida(c.conta("1.1.01.001"), "DEBITO"),
+                                partida(c.conta("3.1.001"), "CREDITO"))))
+                .andExpect(status().isCreated())).path("lancamentoId").asString();
+        evento(auditoria, titular, "REGISTRAR_SALDOS_INICIAIS", aberturaId)
+                .andExpect(jsonPath("$.eventos[0].novos.campos.numeroContabil").value("1"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.origem").value("ABERTURA"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.status").value("CONFIRMADO"))
+                .andExpect(jsonPath("$.eventos[0].novos.partidas.length()").value(2))
+                .andExpect(jsonPath("$.eventos[0].novos.partidas[0].valor").value("10.25"));
+
+        String original = criarRascunho(titular, c);
+        String originalId = original.substring(original.lastIndexOf('/') + 1);
+        incluirPartidasBalanceadas(titular, c, original);
+        enviar(post(original + "/confirmacao"), titular, null).andExpect(status().isOk());
+        evento(auditoria, titular, "CONFIRMAR_LANCAMENTO_MANUAL", originalId)
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.status").value("RASCUNHO"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.status").value("CONFIRMADO"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.numeroContabil").value("2"));
+
+        String cancelado = criarEstornoAuditado(titular, c, original);
+        String comando = c.empresa() + "/estornos/" + cancelado;
+        enviar(delete(comando), titular, null).andExpect(status().isNoContent());
+        enviar(get(c.empresa() + "/lancamentos/" + cancelado), titular, null).andExpect(status().isNotFound());
+        evento(auditoria, titular, "CRIAR_RASCUNHO_ESTORNO", cancelado)
+                .andExpect(jsonPath("$.eventos[0].novos.campos.lancamentoOriginalId").value(originalId))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.status").value("RASCUNHO"));
+        evento(auditoria, titular, "CANCELAR_RASCUNHO_ESTORNO", cancelado)
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.lancamentoOriginalId").value(originalId))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.lancamentoEstornoId").value(cancelado))
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.periodoId").value(c.periodoId()))
+                .andExpect(jsonPath("$.eventos[0].anteriores.partidas.length()").value(2))
+                .andExpect(jsonPath("$.eventos[0].anteriores.partidas[0].id").isNotEmpty())
+                .andExpect(jsonPath("$.eventos[0].anteriores.partidas[0].valor").value("10.25"));
+
+        String efetivado = criarEstornoAuditado(titular, c, original);
+        String confirmar = c.empresa() + "/estornos/" + efetivado;
+        enviar(post(confirmar + "/confirmacao"), titular, null).andExpect(status().isOk());
+        evento(auditoria, titular, "CONFIRMAR_ESTORNO_MANUAL", efetivado)
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.statusOriginal").value("CONFIRMADO"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.statusOriginal").value("ESTORNADO"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.numeroContabil").value("3"));
+        enviar(delete(confirmar), titular, null).andExpect(status().isConflict());
+    }
+
+    @Test
+    void auditaCadastroEAtividadeEfetivaDeProdutoEIdentificaAtributosEmpresariaisAlterados() throws Exception {
+        Sessao titular = entrar();
+        Sessao outro = entrar();
+        Cenario c = empresa(titular);
+        String auditoria = c.empresa() + "/auditoria";
+        String produtos = c.empresa() + "/estoque/produtos";
+        String id = corpo(enviar(post(produtos), titular, Map.of("codigo", "AUD-1", "descricao", "Produto fictício",
+                "unidade", "UN")).andExpect(status().isCreated())).path("id").asString();
+        evento(auditoria, titular, "CADASTRAR_PRODUTO", id)
+                .andExpect(jsonPath("$.eventos[0].novos.campos.codigo").value("AUD-1"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.descricao").value("Produto fictício"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.unidade").value("UN"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.ativo").value("true"));
+        enviar(patch(produtos + "/" + id), titular, Map.of("ativo", false)).andExpect(status().isOk());
+        enviar(patch(produtos + "/" + id), titular, Map.of("ativo", false)).andExpect(status().isOk());
+        evento(auditoria, titular, "ALTERAR_ATIVIDADE_PRODUTO", id)
+                .andExpect(jsonPath("$.eventos[0].anteriores.campos.ativo").value("true"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.ativo").value("false"));
+        enviar(patch(produtos + "/" + id), titular, Map.of("ativo", true)).andExpect(status().isOk());
+        enviar(get(auditoria).param("acao", "ALTERAR_ATIVIDADE_PRODUTO").param("entidadeId", id), titular, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos.length()").value(2));
+        enviar(get(auditoria).param("entidadeId", id), outro, null).andExpect(status().isNotFound());
+        enviar(get(BASE + "/auditoria/pessoal").param("entidadeId", id), outro, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos").isEmpty());
+
+        enviar(patch(c.empresa()), titular, Map.of("razaoSocial", "Nova razão", "nomeFantasia", "Nome privado"))
+                .andExpect(status().isOk());
+        evento(auditoria, titular, "ATUALIZAR_EMPRESA", c.id())
+                .andExpect(jsonPath("$.eventos[0].novos.campos.razaoSocialAlterado").value("true"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.nomeFantasiaAlterado").value("true"))
+                .andExpect(jsonPath("$.eventos[0].novos.campos.cnpjAlterado").doesNotExist())
+                .andExpect(jsonPath("$.eventos[0].novos.campos.nomeFantasia").doesNotExist());
+    }
+
+    @Test
+    void reverteExclusoesCatalogoEConfirmacaoSeAAuditoriaFalhar() throws Exception {
+        Sessao titular = entrar();
+        Cenario c = empresa(titular);
+        String original = criarRascunho(titular, c);
+        incluirPartidasBalanceadas(titular, c, original);
+        enviar(post(original + "/confirmacao"), titular, null).andExpect(status().isOk());
+        String estorno = criarEstornoAuditado(titular, c, original);
+        String caminhoEstorno = c.empresa() + "/lancamentos/" + estorno;
+        var antesEstorno = corpo(enviar(get(caminhoEstorno), titular, null).andExpect(status().isOk()));
+        String rascunho = criarRascunho(titular, c);
+        incluirPartidasBalanceadas(titular, c, rascunho);
+        var antesRascunho = corpo(enviar(get(rascunho), titular, null).andExpect(status().isOk()));
+        String partida = antesRascunho.path("partidas").get(0).path("id").asString();
+        String produtos = c.empresa() + "/estoque/produtos";
+        String produto = corpo(enviar(post(produtos), titular, Map.of("codigo", "AUD-2", "descricao", "Produto",
+                "unidade", "UN")).andExpect(status().isCreated())).path("id").asString();
+
+        jdbc.execute("""
+                alter table auditoria_evento add constraint teste_bloquear_auditoria_12a
+                check (empresa_id is distinct from '%s'::uuid or acao not in
+                    ('REMOVER_PARTIDA', 'CANCELAR_RASCUNHO_ESTORNO', 'ALTERAR_ATIVIDADE_PRODUTO',
+                     'CONFIRMAR_LANCAMENTO_MANUAL')) not valid
+                """.formatted(c.id()));
+        try {
+            enviar(delete(rascunho + "/partidas/" + partida), titular, null).andExpect(status().isInternalServerError());
+            enviar(delete(c.empresa() + "/estornos/" + estorno), titular, null).andExpect(status().isInternalServerError());
+            enviar(patch(produtos + "/" + produto), titular, Map.of("ativo", false))
+                    .andExpect(status().isInternalServerError());
+            enviar(post(rascunho + "/confirmacao"), titular, null).andExpect(status().isInternalServerError());
+            assertThat(corpo(enviar(get(rascunho), titular, null).andExpect(status().isOk()))).isEqualTo(antesRascunho);
+            assertThat(corpo(enviar(get(caminhoEstorno), titular, null).andExpect(status().isOk()))).isEqualTo(antesEstorno);
+            enviar(get(produtos + "/" + produto), titular, null).andExpect(status().isOk())
+                    .andExpect(jsonPath("$.produto.ativo").value(true));
+            enviar(post(original + "/estornos"), titular, pedidoEstorno(c)).andExpect(status().isConflict());
+        } finally {
+            jdbc.execute("alter table auditoria_evento drop constraint teste_bloquear_auditoria_12a");
+        }
+        enviar(post(rascunho + "/confirmacao"), titular, null).andExpect(status().isOk())
+                .andExpect(jsonPath("$.numero").value(2));
     }
 
     @Test
@@ -552,6 +726,21 @@ class ApiContabilWebTest {
     private String criarRascunho(Sessao titular, Cenario c) throws Exception {
         return enviar(post(c.empresa() + "/lancamentos"), titular, rascunho(c))
                 .andExpect(status().isCreated()).andReturn().getResponse().getHeader("Location");
+    }
+
+    private ResultActions evento(String caminho, Sessao titular, String acao, String entidadeId) throws Exception {
+        return enviar(get(caminho).param("acao", acao).param("entidadeId", entidadeId), titular, null)
+                .andExpect(status().isOk()).andExpect(jsonPath("$.eventos.length()").value(1));
+    }
+
+    private String criarEstornoAuditado(Sessao titular, Cenario c, String original) throws Exception {
+        return corpo(enviar(post(original + "/estornos"), titular, pedidoEstorno(c)).andExpect(status().isCreated()))
+                .path("id").asString();
+    }
+
+    private static Map<String, String> pedidoEstorno(Cenario c) {
+        return Map.of("exercicioDestinoId", c.exercicioId(), "periodoDestinoId", c.periodoId(),
+                "data", DATA, "historico", "Estorno de teste");
     }
 
     private void incluirPartidasBalanceadas(Sessao titular, Cenario c, String lancamento) throws Exception {

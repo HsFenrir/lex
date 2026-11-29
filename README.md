@@ -4,7 +4,7 @@
 
 Sistema web de contabilidade educacional, desenvolvido para apoiar os alunos do curso técnico em Administração nas atividades de abertura empresarial, escrituração e interpretação das demonstrações contábeis.
 
-**Backend funcional concluído · Meta interna 30/11/2026 · Prazo acadêmico 02/12/2026**
+**Backend tecnicamente validado em 29/11/2026 · Meta interna 30/11/2026 · Prazo acadêmico 02/12/2026**
 
 O LEX busca transformar operações empresariais em registros contábeis rastreáveis, mantendo a integridade dos dados e uma interface compreensível para usuários em formação. Não se apresenta como produto fiscal certificado ou substituto de assessoria contábil profissional.
 
@@ -15,8 +15,9 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | [Requisitos acadêmicos](docs/requisitos-academicos.md) | Escopo da entrega |
 | [Decisões e cronograma](docs/decisoes-e-cronograma.md) | Diretrizes e prioridades |
 | [Andamento](docs/andamento.md) | Estado atualizado, checkpoints e pendências |
+| [Validação do backend](docs/validacao-backend.md) | Parecer técnico, evidências e matriz acadêmica RA01–RA29 |
 | [Integração web](docs/integracao-web.md) | Contratos HTTP, downloads PDF e arquitetura de integração |
-| [Guia frontend](docs/guia-frontend.md) | Divisão de trabalho, telas e critérios de integração |
+| [Guia frontend](docs/guia-frontend.md) | Referência histórica de telas e divisão de trabalho. A decisão técnica atual está em Integração web |
 | [Identidade visual](docs/identidade-visual.md) | Diretrizes da marca aprovada e implementação de interface |
 | [Manual de identidade visual (PDF)](docs/Manual_Identidade_Visual_LEX.pdf) | Referência oficial da marca, versão acadêmica 1.0 |
 | [AGENTS.md](AGENTS.md) | Orientações para desenvolvimento assistido por agentes |
@@ -32,14 +33,14 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | Estoque e patrimônio | Estoque PEPS, ativos, depreciação linear e reversões integradas à escrituração |
 | Conciliação e fechamento | Conciliação operacional, fechamento mensal e anual e continuidade patrimonial |
 | Livros e demonstrações | Diário, Razão individual e integral, Balancete, Balanço Patrimonial e DRE |
-| Auditoria | Histórico consultável por empresa e pelo próprio usuário, com seleção segura dos campos |
-| API HTTP | 64 endpoints, sendo seis de autenticação e 58 contábeis e de exportação |
+| Auditoria | Histórico empresarial e pessoal com trilha de escrituração manual, abertura, estornos e catálogo complementada no 12A |
+| API HTTP | 64 endpoints, sendo seis de autenticação, 52 contábeis e seis de exportação PDF |
 | PDFs | Histórico integral dos lançamentos, Diário, Razão integral, Balancete, Balanço Patrimonial e DRE. O Razão aceita emissão individual pela mesma rota |
-| Interface, implantação e manual | A integração do frontend segue o plano de colaboração. Validação da entrega pública, implantação e manual estão pendentes |
+| Interface, implantação e manual | Frontend pelo Plano B, validação integrada, implantação pública e manual pendentes |
 
-O último checkpoint publicado anterior à revisão é `91d6a2e`. O incremento **11B** está tecnicamente concluído e aprovado para commit na árvore de trabalho. Em 29/11/2026 às 01:44:01 (UTC−03:00), a suíte terminou em 05:56 min com `BUILD SUCCESS` e **249 testes aprovados**, com zero falhas, erros ou ignorados. Foram compiladas **112 fontes principais Java e 22 fontes de teste**, com **21 classes de teste executadas**, em PostgreSQL 18.4 com schema V15. [Andamento](docs/andamento.md)
+O checkpoint publicado é o 11B (`5157c6f`). A validação de 29/11/2026 abrange a correção de auditoria do 12A na árvore de trabalho. Às 02:53:07 (UTC−03:00), a suíte terminou em 06:11 min com `BUILD SUCCESS` e **253 testes aprovados**, com zero falhas, erros ou ignorados. Foram compiladas **112 fontes principais Java e 22 fontes de teste**, com **21 classes de teste executadas**, em PostgreSQL 18.4 com schema V15. [Evidências e parecer](docs/validacao-backend.md)
 
-A implementação funcional do backend está concluída. A próxima etapa é o **incremento 12 — validação integral do backend**. A entrega ainda depende da integração da interface, implantação pública, manual e demonstração.
+O backend está apto para integração e preparação da implantação. A próxima etapa é o **incremento 13A — Fundação do frontend pelo Plano B**, em React + TypeScript. A entrega acadêmica ainda depende da interface integrada, implantação pública, manual e demonstração.
 
 
 ## Tecnologias e arquitetura
@@ -48,7 +49,7 @@ A implementação funcional do backend está concluída. A próxima etapa é o *
 - PostgreSQL (18.4 no ambiente validado), Flyway e Maven Wrapper.
 - OpenPDF 3.0.6 e fonte incorporada Liberation Sans para geração dos documentos.
 - JUnit e testes de integração em PostgreSQL isolado.
-- Thymeleaf já consta no `pom.xml`. Thymeleaf, HTML5, CSS3 e JavaScript são a preferência do Plano B, com Spring MVC, API REST e sessão no servidor na mesma origem HTTPS, em um único JAR. A tecnologia do Plano A será alinhada com o colaborador. [Integração web](docs/integracao-web.md).
+- O Plano B usa React + TypeScript, API REST e sessão no servidor. A implantação em uma mesma origem HTTPS é a preferência a detalhar no 13A. [Integração web](docs/integracao-web.md)
 
 As regras de negócio ficam nos serviços e no domínio contábil. A API valida identidade e entrada, e a composição PDF reutiliza os dados dos serviços.
 
@@ -156,7 +157,7 @@ Executar em uma sessão PowerShell dedicada. O script solicita a senha de `lex_t
 
 ## Colaboração
 
-O Plano A é a interface do colaborador e pode avançar em paralelo ao backend. O Plano B é a contingência do desenvolvedor principal e só começa após a conclusão e validação integral do backend. As branches propostas são `feat/frontend-colaborador` e `feat/frontend-contingencia`. Ambos usam o mesmo backend, os mesmos contratos de API, as mesmas regras contábeis e a identidade oficial do LEX. A seleção ocorre antes da estabilização final, conforme o funcionamento e a cobertura demonstrados. [Guia frontend](docs/guia-frontend.md).
+O Plano A era a iniciativa do colaborador. Como não houve desenvolvimento verificável desse plano, a execução segue pelo **Plano B**, com React + TypeScript e Codex como ferramenta principal. A interface segue a identidade oficial do LEX, os contratos da API e os critérios de IHC, acessibilidade e qualidade visual definidos para o incremento 13. [Plano de integração](docs/integracao-web.md#plano-do-incremento-13)
 
 Sincronizar a branch principal antes do trabalho e combinar alterações em contratos HTTP, DTOs, segurança e arquivos compartilhados. Manter commits focados e revisar diffs antes da integração controlada na `main`.
 

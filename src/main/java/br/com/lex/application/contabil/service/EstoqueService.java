@@ -40,6 +40,7 @@ import java.time.LocalDate;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.UUID;
 
 @Service
@@ -61,6 +62,7 @@ public class EstoqueService {
     private final LancamentoContabilService contabilidade;
     private final EntityManager em;
     private final JdbcTemplate jdbc;
+    private final AuditoriaCadastroContabil auditoria;
 
     @Transactional
     public Produto cadastrarProduto(UUID empresaId, UUID usuarioId, String codigo, String descricao, String unidade) {
@@ -69,14 +71,22 @@ public class EstoqueService {
         ProdutoEstoque produto = produtos.saveAndFlush(new ProdutoEstoque(empresaId, referencia,
                 textoObrigatorio(descricao, 200, "Descrição", false),
                 textoObrigatorio(unidade, 16, "Unidade", true)));
-        return dados(produto);
+        Produto cadastro = dados(produto);
+        auditoria.registrar(empresaId, usuarioId, "produto_estoque", produto.getId(), "CADASTRAR_PRODUTO", null,
+                cadastro);
+        return cadastro;
     }
 
     @Transactional
     public Produto alterarAtividade(UUID empresaId, UUID usuarioId, UUID produtoId, boolean ativo) {
         contabilidade.bloquearAcessoOperacional(empresaId, usuarioId);
         ProdutoEstoque produto = bloquearProduto(empresaId, produtoId);
-        produto.alterarAtividade(ativo);
+        boolean anterior = produto.isAtivo();
+        if (anterior != ativo) {
+            produto.alterarAtividade(ativo);
+            auditoria.registrar(empresaId, usuarioId, "produto_estoque", produtoId, "ALTERAR_ATIVIDADE_PRODUTO",
+                    Map.of("ativo", anterior), Map.of("ativo", ativo));
+        }
         return dados(produto);
     }
 

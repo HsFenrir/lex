@@ -43,6 +43,7 @@ import org.springframework.transaction.annotation.Transactional;
 import java.math.BigDecimal;
 import java.time.LocalDate;
 import java.time.OffsetDateTime;
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.HashMap;
 import java.util.List;
@@ -119,9 +120,11 @@ public class LancamentoContabilService {
 
         PlanoContas plano = planoContasRepository.findByEmpresaId(empresaId)
                 .orElseThrow(() -> new IllegalStateException("A empresa não possui plano de contas."));
-        return lancamentoRepository.save(new LancamentoContabil(
+        LancamentoContabil lancamento = lancamentoRepository.save(new LancamentoContabil(
                 empresa, exercicio, periodo, plano, usuario, data, historico, OrigemLancamento.MANUAL
         ));
+        registrarAuditoria(lancamento, usuarioId, "CRIAR_RASCUNHO_MANUAL", null, dadosAuditoria(lancamento));
+        return lancamento;
     }
 
     @Transactional
@@ -145,16 +148,20 @@ public class LancamentoContabilService {
         );
         lancamentoRepository.save(lancamento);
         Set<UUID> contasInformadas = new HashSet<>();
+        List<PartidaContabil> partidas = new ArrayList<>();
         for (AberturaContabil.SaldoPorConta saldo : abertura.saldos()) {
             if (saldo.contaId() == null || !contasInformadas.add(saldo.contaId())) {
                 throw new RegraViolada("Informe cada conta uma única vez na abertura.");
             }
             ContaContabil conta = buscarContaDoLancamento(lancamento, saldo.contaId());
-            partidaRepository.save(new PartidaContabil(lancamento, conta, saldo.tipo(), saldo.valor(), null));
+            partidas.add(partidaRepository.save(new PartidaContabil(lancamento, conta, saldo.tipo(), saldo.valor(), null)));
         }
         partidaRepository.flush();
         validarConfirmacao(lancamento, empresa, usuario);
         registrarConfirmacao(lancamento, usuario);
+        var novos = dadosAuditoria(lancamento);
+        incluirPartidasNaAuditoria(novos, partidas);
+        registrarAuditoria(lancamento, usuario.getId(), "REGISTRAR_SALDOS_INICIAIS", null, novos);
         return new AberturaConfirmada(lancamento.getId(), empresa.getId(), exercicio.getId(), periodo.getId(),
                 lancamento.getNumero(), lancamento.getData(), lancamento.getOrigem(),
                 lancamento.getConfirmadoPor().getId(), lancamento.getConfirmadoEm());
@@ -168,7 +175,10 @@ public class LancamentoContabilService {
         LancamentoContabil lancamento = bloquearRascunhoAutorizado(empresaId, usuarioId, lancamentoId);
         ContaContabil conta = buscarContaDoLancamento(lancamento, contaId);
 
-        return partidaRepository.save(new PartidaContabil(lancamento, conta, tipo, valor, historico));
+        PartidaContabil partida = partidaRepository.save(new PartidaContabil(lancamento, conta, tipo, valor, historico));
+        auditoria.registrar(empresaId, usuarioId, "PARTIDA_CONTABIL", partida.getId(), "INCLUIR_PARTIDA",
+                null, dadosAuditoria(lancamento, partida));
+        return partida;
     }
 
     private ContaContabil buscarContaDoLancamento(LancamentoContabil lancamento, UUID contaId) {
@@ -208,7 +218,9 @@ public class LancamentoContabilService {
         LancamentoContabil lancamento = bloquearRascunhoAutorizado(empresaId, usuarioId, lancamentoId);
         PartidaContabil partida = partidaRepository.findByIdAndLancamentoId(partidaId, lancamento.getId())
                 .orElseThrow(() -> new RecursoIndisponivel("Partida não encontrada no lançamento."));
+        var anterior = dadosAuditoria(lancamento, partida);
         partidaRepository.delete(partida);
+        auditoria.registrar(empresaId, usuarioId, "PARTIDA_CONTABIL", partidaId, "REMOVER_PARTIDA", anterior, null);
     }
 
     @Transactional
@@ -225,7 +237,9 @@ public class LancamentoContabilService {
         }
 
         validarConfirmacao(lancamento, empresa, usuario);
+        var anterior = dadosAuditoria(lancamento);
         registrarConfirmacao(lancamento, usuario);
+        registrarAuditoria(lancamento, usuarioId, "CONFIRMAR_LANCAMENTO_MANUAL", anterior, dadosAuditoria(lancamento));
         return lancamento;
     }
 
@@ -247,7 +261,9 @@ public class LancamentoContabilService {
         ExercicioContabil exercicio = buscarExercicio(empresaId, exercicioDestinoId);
         PeriodoContabil periodo = buscarPeriodo(empresaId, exercicioDestinoId, periodoDestinoId);
         bloquearEValidarDestino(exercicio, periodo, empresa, usuario, data);
-        return gravarRascunhoInvertido(original, exercicio, periodo, usuario, data, historico);
+        LancamentoContabil estorno = gravarRascunhoInvertido(original, exercicio, periodo, usuario, data, historico);
+        registrarAuditoria(estorno, usuarioId, "CRIAR_RASCUNHO_ESTORNO", null, dadosAuditoriaEstorno(original, estorno));
+        return estorno;
     }
 
     private LancamentoContabil gravarRascunhoInvertido(LancamentoContabil original, ExercicioContabil exercicio,
@@ -315,7 +331,10 @@ public class LancamentoContabilService {
         }
 
         List<DadosPartida> partidas = validarConfirmacao(estorno, empresa, usuario);
+        var anterior = dadosAuditoriaEstorno(original, estorno);
         confirmarInversao(original, estorno, usuario, partidas);
+        registrarAuditoria(estorno, usuarioId, "CONFIRMAR_ESTORNO_MANUAL", anterior,
+                dadosAuditoriaEstorno(original, estorno));
         return estorno;
     }
 
@@ -374,25 +393,67 @@ public class LancamentoContabilService {
         }
 
         List<PartidaContabil> partidas = partidaRepository.findAllByLancamentoIdOrderByIdAsc(lancamentoId);
-        var anterior = Map.of("exercicioId", lancamento.getExercicioId(), "periodoId", lancamento.getPeriodoId(),
-                "dataContabil", lancamento.getData(), "quantidadePartidas", partidas.size(),
-                "partidas", partidas.stream().map(partida -> Map.of("id", partida.getId(),
-                        "contaId", partida.getContaContabilId(), "tipo", partida.getTipo(),
-                        "valor", partida.getValor())).toList());
+        var anterior = dadosAuditoria(lancamento);
+        incluirPartidasNaAuditoria(anterior, partidas);
 
         excluirRascunho(lancamento, partidas);
-        auditoria.registrar(empresaId, usuarioId, "LANCAMENTO_CONTABIL", lancamentoId,
-                "CANCELAR_RASCUNHO_MANUAL", anterior, null);
+        registrarAuditoria(lancamento, usuarioId, "CANCELAR_RASCUNHO_MANUAL", anterior, null);
     }
 
     @Transactional
     public void cancelarRascunhoEstorno(UUID empresaId, UUID usuarioId, UUID estornoId) {
         Usuario usuario = buscarUsuarioAtivo(usuarioId);
         Empresa empresa = buscarEmpresaAutorizada(empresaId, usuarioId);
-        LancamentoContabil estorno = bloquearEstorno(empresaId, estornoId).estorno();
+        EstornoBloqueado vinculo = bloquearEstorno(empresaId, estornoId);
+        LancamentoContabil estorno = vinculo.estorno();
         bloquearEValidarAutorizacao(empresa, usuario);
 
-        excluirRascunho(estorno, partidaRepository.findAllByLancamentoIdOrderByIdAsc(estorno.getId()));
+        List<PartidaContabil> partidas = partidaRepository.findAllByLancamentoIdOrderByIdAsc(estornoId);
+        var anterior = dadosAuditoriaEstorno(vinculo.original(), estorno);
+        incluirPartidasNaAuditoria(anterior, partidas);
+        excluirRascunho(estorno, partidas);
+        registrarAuditoria(estorno, usuarioId, "CANCELAR_RASCUNHO_ESTORNO", anterior, null);
+    }
+
+    private void registrarAuditoria(LancamentoContabil lancamento, UUID usuarioId, String acao,
+                                    Map<String, Object> anterior, Map<String, Object> novo) {
+        auditoria.registrar(lancamento.getEmpresaId(), usuarioId, "LANCAMENTO_CONTABIL", lancamento.getId(),
+                acao, anterior, novo);
+    }
+
+    private static Map<String, Object> dadosAuditoria(LancamentoContabil lancamento) {
+        Map<String, Object> dados = new HashMap<>(Map.<String, Object>of("lancamentoId", lancamento.getId(),
+                "exercicioId", lancamento.getExercicioId(), "periodoId", lancamento.getPeriodoId(),
+                "dataContabil", lancamento.getData(), "origem", lancamento.getOrigem(),
+                "status", lancamento.getStatus()));
+        if (lancamento.getNumero() != null) {
+            dados.put("numeroContabil", lancamento.getNumero());
+        }
+        return dados;
+    }
+
+    private static Map<String, Object> dadosAuditoriaEstorno(LancamentoContabil original, LancamentoContabil estorno) {
+        var dados = dadosAuditoria(estorno);
+        dados.put("lancamentoOriginalId", original.getId());
+        dados.put("lancamentoEstornoId", estorno.getId());
+        dados.put("statusOriginal", original.getStatus());
+        return dados;
+    }
+
+    private static Map<String, Object> dadosAuditoria(LancamentoContabil lancamento, PartidaContabil partida) {
+        var dados = dadosAuditoria(lancamento);
+        dados.putAll(dadosPartida(partida));
+        return dados;
+    }
+
+    private static Map<String, Object> dadosPartida(PartidaContabil partida) {
+        return Map.of("id", partida.getId(), "contaId", partida.getContaContabilId(),
+                "tipo", partida.getTipo(), "valor", partida.getValor());
+    }
+
+    private static void incluirPartidasNaAuditoria(Map<String, Object> dados, List<PartidaContabil> partidas) {
+        dados.put("quantidadePartidas", partidas.size());
+        dados.put("partidas", partidas.stream().map(LancamentoContabilService::dadosPartida).toList());
     }
 
     private void excluirRascunho(LancamentoContabil lancamento, List<PartidaContabil> partidas) {
