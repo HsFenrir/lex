@@ -1,10 +1,12 @@
 import AxeBuilder from '@axe-core/playwright'
 import { expect, type Page } from '@playwright/test'
 
-export async function evidence(page: Page, name: string) {
+export async function evidence(page: Page, name: string, folder = 'revisao-13a') {
   await page.evaluate(() => document.fonts.ready)
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(page.viewportSize()!.width)
-  await page.screenshot({ path: `.validation/evidencias/revisao-13a/${name}.png`, fullPage: true, animations: 'disabled' })
+  const batch = process.env.LEX_EVIDENCE_BATCH
+  const directory = batch ? `${batch}/${folder}` : folder
+  await page.screenshot({ path: `.validation/evidencias/${directory}/${name}.png`, fullPage: true, animations: 'disabled' })
 }
 
 export async function accessibility(page: Page) {

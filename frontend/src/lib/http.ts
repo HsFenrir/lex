@@ -1,3 +1,6 @@
+import { parseApiJson } from './json'
+import { readPdf } from './pdf'
+
 interface Csrf { token: string; headerName: string }
 interface FieldError { field: string; message: string }
 interface Problem { code?: string; detail?: string; fieldErrors?: FieldError[] }
@@ -25,6 +28,8 @@ export class ApiError extends Error {
     this.fields = Array.isArray(problem.fieldErrors) ? problem.fieldErrors : []
   }
 }
+
+export class WriteOutcomeUnknown extends ApiError {}
 
 export function retryTime(value: string | null, now = Date.now()) {
   if (!value) return undefined
@@ -70,9 +75,8 @@ export function createHttp(onExpired: () => void) {
       })
     } catch (error) {
       if (signal?.aborted || started !== generation) throw error
-      throw new ApiError(0, {}, undefined, writing
-        ? 'A conexão falhou após o envio. Consulte o estado antes de repetir a operação.'
-        : 'Não foi possível conectar ao LEX. Verifique a conexão e tente novamente.')
+      if (writing) throw new WriteOutcomeUnknown(0, {}, undefined, 'A resposta da operação se perdeu. Consulte o estado antes de repetir a operação.')
+      throw new ApiError(0, {}, undefined, 'Não foi possível conectar ao LEX. Verifique a conexão e tente novamente.')
     }
     if (!response.ok) {
       const problem: Problem = response.headers.get('Content-Type')?.includes('application/problem+json')
@@ -88,19 +92,22 @@ export function createHttp(onExpired: () => void) {
           })
         }
       }
-      throw new ApiError(response.status, problem, retryTime(response.headers.get('Retry-After')))
+      const retryAt = retryTime(response.headers.get('Retry-After'))
+      if (writing && response.status >= 500) {
+        throw new WriteOutcomeUnknown(response.status, problem, retryAt, 'O resultado da operação ainda é desconhecido. Consulte o estado antes de repetir a operação.')
+      }
+      throw new ApiError(response.status, problem, retryAt)
     }
     if (started !== generation) throw new DOMException('Sessão alterada', 'AbortError')
     if (response.status === 204) return undefined as T
     try {
-      const data = binary ? await response.blob() : await response.json()
+      const data = binary ? await readPdf(response) : parseApiJson(await response.text())
       if (started !== generation) throw new DOMException('Sessão alterada', 'AbortError')
       return data as T
     } catch (error) {
-      if (signal?.aborted || started !== generation) throw error
-      throw new ApiError(0, {}, undefined, writing
-        ? 'A resposta ficou incompleta. Consulte o estado antes de repetir a operação.'
-        : 'O serviço devolveu uma resposta inválida. Tente novamente.')
+      if (signal?.aborted || started !== generation || error instanceof ApiError) throw error
+      if (writing) throw new WriteOutcomeUnknown(0, {}, undefined, 'A resposta ficou incompleta. Consulte o estado antes de repetir a operação.')
+      throw new ApiError(0, {}, undefined, 'O serviço devolveu uma resposta inválida. Tente novamente.')
     }
   }
 

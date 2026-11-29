@@ -25,5 +25,6 @@ test('falha de rede na consulta da sessão oferece recuperação', async ({ page
   await page.goto('/')
   await expect(page.getByRole('alert')).toContainText('Não foi possível conectar')
   await expect(page.getByRole('button', { name: 'Tentar novamente' })).toBeVisible()
+  await expect(page.getByRole('img', { name: 'LEX — Sistema Contábil' })).toHaveAttribute('src', /lex-logo-positivo/)
   await evidence(page, 'erro-conexao-mock')
 })

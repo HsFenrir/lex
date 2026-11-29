@@ -2,6 +2,8 @@ import { createContext, useContext } from 'react'
 import type { UseQueryResult } from '@tanstack/react-query'
 import type { Company, FiscalYear, Period } from '../../types/api'
 
+export const contextChangeEvent = 'lex:context-change'
+
 export type ContextSelection = { companyId?: string; yearId?: string; periodId?: string }
 
 export const companyPath = (id: string) => '/empresas/' + encodeURIComponent(id)

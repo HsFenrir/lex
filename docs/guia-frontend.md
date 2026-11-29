@@ -4,7 +4,7 @@
 
 Construir uma interface educacional que exponha os fluxos reais do LEX, reutilizando as regras e os cálculos do backend. Consulte o [README](../README.md), [integração web](integracao-web.md), [identidade visual](identidade-visual.md) e [andamento](andamento.md).
 
-O plano original previa duas iniciativas de interface. Sem desenvolvimento verificável do Plano A, o desenvolvedor ativou o Plano B. O backend do checkpoint `94175c2cd8699450f67e037410c014900d2d9511` oferece 64 endpoints HTTP. O 13A integra 17 endpoints de autenticação, empresas e calendário.
+O plano original previa duas iniciativas de interface. Sem desenvolvimento verificável do Plano A, o desenvolvedor ativou o Plano B. O backend do checkpoint `94175c2cd8699450f67e037410c014900d2d9511` oferece 64 endpoints HTTP. O 13A publicado em `b010005` integra 17 endpoints de autenticação, empresas e calendário. O 13B validado adiciona 23 contratos de plano, abertura, escrituração, relatórios e PDFs, totalizando 40.
 
 | Plano | Responsável | Branch |
 |---|---|---|
@@ -17,7 +17,7 @@ A `main` conserva o checkpoint estável do backend durante o trabalho na branch 
 
 ## Identidade visual obrigatória
 
-Seguir o [manual aprovado, versão acadêmica 1.0](Manual_Identidade_Visual_LEX.pdf) e sua [tradução técnica para a interface](identidade-visual.md). Azul-marinho na navegação, creme como fundo principal, dourado como acento, Inter na interface. A interface usa uma cópia byte a byte de `docs/assets/lex-logo-principal.png`. A sidebar tem fundo azul contínuo e placa creme delimitada, com largura de 180 px para a assinatura e espaço de proteção. O login e o cadastro usam enquadramento discreto para acomodar as diferenças de tom do fundo raster. A matriz vetorial e o favicon simplificado ainda precisam de preparação e validação. Os tokens funcionais adicionais são propostas, não alterações da marca.
+Seguir o [manual aprovado, versão acadêmica 1.0](Manual_Identidade_Visual_LEX.pdf) e sua [tradução técnica para a interface](identidade-visual.md). Azul-marinho na navegação, creme como fundo principal, dourado como acento, Inter na interface. A revisão do 13B usa as variantes transparentes derivadas do manual. A positiva segue a assinatura principal para superfícies claras. A variante negativa transparente, aprovada pelo desenvolvedor para sidebar e painel mobile, usa o creme da página 8 com o acabamento de bordas derivado do original. O incremento 15 documentará essa aplicação e a distinguirá do estudo monocromático negativo. A largura visível da assinatura respeita o mínimo digital de 180 px. [Origem e regras de aplicação](identidade-visual.md#variantes-transparentes-de-interface) A matriz vetorial e o favicon simplificado ainda precisam de preparação e validação. Os tokens funcionais adicionais são propostas, não alterações da marca.
 
 ## Divisão de responsabilidades proposta
 
@@ -87,6 +87,10 @@ Partir da `main` atualizada quando o trabalho de interface for iniciado. Coorden
 
 Typecheck, lint e build passaram. O Vitest aprovou 21 testes e o Playwright aprovou três cenários, um com a API real e dois simulados. O npm audit reportou zero vulnerabilidades nessa execução. A cobertura dirigida inclui reflow, teclado, foco no painel mobile, troca de contexto, estados empresariais e fluxos de sessão. [Comandos e limitações](../frontend/README.md)
 
+## Revisão do 13B
+
+A revisão de 29/11/2026 aprovou typecheck, lint, build, 26 testes Vitest e seis testes Playwright. Os cenários reais usaram PostgreSQL isolado e conferiram cinco relatórios e sete downloads nos seis endpoints PDF. A leitura de números contábeis preserva o token JSON exato e usa UUID para referências. [Contratos e evidências](../frontend/README.md)
+
 ## Decisões ainda abertas
 
-Hospedagem, endereço público, integração de estáticos com o JAR, preparação de usuários de demonstração e avaliação acadêmica integral continuam pendentes. O próximo incremento é o 13B, com plano de contas, abertura, lançamentos, demonstrações e downloads PDF. O 13B deve tratar os números contábeis Java `Long` acima de `Number.MAX_SAFE_INTEGER` com leitura exata e usar UUIDs como referências.
+Hospedagem, endereço público, integração de estáticos com o JAR, preparação de usuários de demonstração e avaliação acadêmica integral continuam pendentes. O próximo incremento é o 13C, com estoque, patrimônio, depreciação, fechamento e auditoria. O tratamento exato de números `Long` e os utilitários decimais do 13B podem ser reutilizados.

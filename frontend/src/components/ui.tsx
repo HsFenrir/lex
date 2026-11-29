@@ -2,11 +2,12 @@ import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import type { ButtonHTMLAttributes, InputHTMLAttributes, ReactNode, SelectHTMLAttributes } from 'react'
 import { AlertCircle, CircleCheck, Building2, ChevronDown, Eye, EyeOff, LoaderCircle } from 'lucide-react'
 import { Link } from 'react-router'
-import logo from '../assets/lex-logo-principal.png'
+import positiveLogo from '../assets/lex-logo-positivo.png'
+import negativeLogo from '../assets/lex-logo-negativo.png'
 import { ApiError } from '../lib/http'
 
-export function Logo() {
-  return <img className="brand-logo" src={logo} alt="LEX — Sistema Contábil" width="1069" height="561" />
+export function Logo({ surface = 'light' }: { surface?: 'light' | 'dark' }) {
+  return <img className="brand-logo" src={surface === 'dark' ? negativeLogo : positiveLogo} alt="LEX — Sistema Contábil" width="1069" height="561" />
 }
 
 export function Button({ variant = 'primary', type = 'button', className = '', ...props }:

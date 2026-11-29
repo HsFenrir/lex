@@ -35,6 +35,15 @@ export function Overview() {
         <div className="actions"><ActionLink secondary to={companyPath(company.id)}>Ver dados da empresa <ArrowRight size={16} aria-hidden /></ActionLink></div>
       </section>
       {!company.ativa && <Alert tone="warning">Empresa arquivada. O cadastro e o calendário estão disponíveis para consulta.</Alert>}
+      <section className="card account-card">
+        <h2>Escrituração e relatórios</h2>
+        <div className="actions">
+          {company.ativa && year?.status === 'ABERTO' && period?.status === 'ABERTO' &&
+            <ActionLink to="/lancamentos/novo">Novo lançamento</ActionLink>}
+          <ActionLink secondary to="/plano-contas">Plano de contas</ActionLink>
+          {year && <ActionLink secondary to="/relatorios">Consultar relatórios</ActionLink>}
+        </div>
+      </section>
       <CalendarActions />
     </>}
   </>

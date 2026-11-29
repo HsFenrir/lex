@@ -385,19 +385,27 @@ O modo padrão do script foi validado nas suítes de 68, 87, 92, 97, 105, 110, 1
 
 ## 5. Fundação do frontend revisada — 29/11/2026
 
-O **13A — Fundação do frontend pelo Plano B** recebeu parecer técnico **APTO para commit** na branch `feat/frontend-contingencia`. A `main` permanece no checkpoint de backend `94175c2cd8699450f67e037410c014900d2d9511`.
+O **13A — Fundação do frontend pelo Plano B** foi publicado na branch `feat/frontend-contingencia` no commit `b010005c56f0b51a63a8b8c8b2bf6f711f82533f`. A `main` permanece no checkpoint de backend `94175c2cd8699450f67e037410c014900d2d9511`.
 
 A interface integra 17 endpoints de sessão, empresas e calendário. A revisão consolidou a sidebar azul com placa creme para o PNG oficial, o painel modal de navegação, o contexto recolhível e a indicação textual de empresa selecionada. Os seletores de desktop continuam visíveis.
 
 Typecheck, lint e build passaram. O Vitest aprovou 21 testes. O Playwright aprovou um cenário com API real em PostgreSQL 18.4 isolado, schema V15, e dois cenários simulados. O npm audit reportou zero vulnerabilidades nessa execução. A revisão visual inspecionou capturas desktop e mobile. O teste automatizado não substitui a avaliação integral de acessibilidade. [Procedimento e limitações](../frontend/README.md)
 
-O próximo incremento é o **13B — Plano de contas, abertura, escrituração, relatórios e PDFs**. Ele deverá preservar a leitura exata de números contábeis `Long` acima de `Number.MAX_SAFE_INTEGER` e utilizar UUID nas referências.
+### 13B — Revisão definitiva em 29/11/2026
+
+**APTO para commit** na branch do Plano B. O 13B adiciona 23 contratos e leva o total a 40. Estão disponíveis plano de contas, saldos iniciais, escrituração manual e estorno, Diário, Razão, Balancete, BP, DRE e seis endpoints PDF. O parser preserva números `Long` pela leitura do token JSON original, e os totais de partidas usam centavos em `BigInt`. Os saldos e resultados dos relatórios vêm do backend.
+
+Typecheck, lint e build passaram. Os 26 testes Vitest e os seis Playwright passaram. Os dois cenários reais rodaram em PostgreSQL 18.4 isolado com schema V15. No cenário didático, abertura de R$ 1.000,00 e venda de R$ 250,50 produziram R$ 1.250,50 nos totais de débitos e créditos do Diário e Balancete, no saldo final de Caixa e no ativo e PL do BP, com diferença patrimonial zero. A DRE mostrou R$ 250,50 de resultado líquido. Foram verificados sete PDFs, contando as duas modalidades do Razão. A ressalva de RA06 continua aplicável, pois o modelo do professor não foi disponibilizado.
+
+A revisão bloqueia a confirmação com edição local de partida e bloqueia novos envios enquanto a resposta perdida não puder ser reconciliada pela consulta. O cenário simulado verifica o bloqueio mesmo quando a primeira leitura ainda não mostra a partida. Capturas finais e comandos estão no [README do frontend](../frontend/README.md).
+
+O próximo incremento é o **13C**, voltado aos módulos operacionais, fechamento e auditoria. A validação integrada de estoque, CMV e patrimônio fica para essa etapa e para a revisão do conjunto.
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
 O Plano A foi atribuído ao colaborador. Sem desenvolvimento verificável, o desenvolvedor confirmou o **Plano B** em React + TypeScript, com Codex como ferramenta principal e Antigravity fora do fluxo atual. O desenvolvimento usa proxy de mesma origem. A integração do build com o JAR em origem HTTPS fica para a preparação da implantação. [Sequência e critérios do incremento 13](integracao-web.md#plano-do-incremento-13)
 
-O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da identidade visual. O PNG principal corresponde à imagem raster da página 3. Tokens e componentes adicionais são propostas técnicas. Matriz vetorial, transparência, versões finais monocromática e negativa e favicon continuam pendentes. [Manual oficial](Manual_Identidade_Visual_LEX.pdf) · [Identidade visual para web](identidade-visual.md).
+O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da identidade visual. O PNG principal corresponde à imagem raster da página 3. Tokens e componentes adicionais são propostas técnicas. As variantes transparentes positiva e negativa de aplicação em superfícies escuras estão aprovadas para a interface. O incremento 15 atualizará o PDF para distingui-las do estudo monocromático negativo da página 8. Matriz vetorial e favicon continuam pendentes. [Manual oficial](Manual_Identidade_Visual_LEX.pdf) · [Identidade visual para web](identidade-visual.md).
 
 ## 6. Backlog e riscos
 

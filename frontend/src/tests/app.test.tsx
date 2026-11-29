@@ -1,7 +1,7 @@
 import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query'
-import { MemoryRouter } from 'react-router'
+import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, expect, it, vi } from 'vitest'
 import { App } from '../app/App'
 import { SessionProvider } from '../features/auth/SessionProvider'
@@ -17,7 +17,8 @@ function mount(path: string, fetch: (url: string, request: RequestInit) => Respo
   const cache = new QueryClient({ defaultOptions: { queries: { retry: false } } })
   const stub = vi.fn(async (url: string, options: RequestInit) => fetch(url, options))
   vi.stubGlobal('fetch', stub)
-  render(<QueryClientProvider client={cache}><MemoryRouter initialEntries={[path]}><SessionProvider><App /></SessionProvider></MemoryRouter></QueryClientProvider>)
+  const router = createMemoryRouter([{ path: '*', element: <SessionProvider><App /></SessionProvider> }], { initialEntries: [path] })
+  render(<QueryClientProvider client={cache}><RouterProvider router={router} /></QueryClientProvider>)
   return { cache, stub }
 }
 

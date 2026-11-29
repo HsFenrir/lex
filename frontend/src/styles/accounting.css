@@ -1,0 +1,36 @@
+.account-filters, .ledger-section {
+  min-width: 0;
+  display: grid;
+  gap: var(--space-4);
+}
+.account-filters { max-width: 750px; }
+.account-two {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: var(--space-4);
+}
+.account-picker { display: grid; gap: var(--space-3); }
+.clean-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
+.ledger-summary {
+  display: grid;
+  gap: var(--space-3);
+  padding: var(--space-4);
+  background: var(--surface-soft);
+  border-radius: var(--radius);
+}
+.ledger-summary .facts, .ledger-figures {
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 165px), 1fr));
+}
+.ledger-summary p { color: var(--text-secondary); font-size: .875rem; font-weight: 650; }
+.ledger-account { display: flex; gap: var(--space-2); align-items: center; }
+.ledger-account .button { flex: none; }
+.account-code, .money, .ledger-summary dd, .ledger-figures dd { font-variant-numeric: tabular-nums; }
+.account-code { font-weight: 650; margin-inline-end: 6px; }
+.money { text-align: end; white-space: nowrap; }
+.ledger-total { font-weight: 650; background: var(--surface-soft); }
+.ledger-history { white-space: pre-wrap; overflow-wrap: anywhere; }
+th .ledger-history, td.ledger-history { min-width: 160px; }
+#conteudo > * { min-width: 0; }
+@media (width <= 540px) {
+  .account-two { grid-template-columns: minmax(0, 1fr); }
+}

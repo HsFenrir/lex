@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { useSession } from '../auth/session'
 import { CompanyContext, companiesKey, companyKey, companyPath, yearPath } from './context'
-import type { ContextSelection } from './context'
+import { contextChangeEvent, type ContextSelection } from './context'
 import type { Company, FiscalYear, Page, Period } from '../../types/api'
 
 async function collectPages<T>(read: (page: number) => Promise<Page<T>>) {
@@ -18,7 +18,7 @@ async function collectPages<T>(read: (page: number) => Promise<Page<T>>) {
 export function CompanyProvider({ children }: { children: ReactNode }) {
   const { user, http } = useSession()
   const userId = user!.usuarioId
-  const [selection, select] = useState<ContextSelection>({})
+  const [selection, setSelection] = useState<ContextSelection>({})
   const companies = useQuery({
     queryKey: [...companiesKey(userId), 'selector'],
     queryFn: ({ signal }) => collectPages(page => http.request<Page<Company>>(`/empresas?pagina=${page}&tamanho=100`, { signal })),
@@ -42,6 +42,10 @@ export function CompanyProvider({ children }: { children: ReactNode }) {
   })
   const period = periods.data?.find(item => item.id === selection.periodId)
     ?? periods.data?.find(item => item.status === 'ABERTO') ?? periods.data?.[0]
+
+  function select(next: ContextSelection) {
+    if (window.dispatchEvent(new Event(contextChangeEvent, { cancelable: true }))) setSelection(next)
+  }
 
   return <CompanyContext.Provider value={{ companies, company, years, year, periods, period, select }}>{children}</CompanyContext.Provider>
 }

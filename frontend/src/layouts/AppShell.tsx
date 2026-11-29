@@ -6,18 +6,20 @@ import { useSession } from '../features/auth/session'
 import { ContextPicker } from '../features/companies/Calendar'
 
 const future = [
-  ['Plano de contas', BookOpen], ['Lançamentos', ClipboardList], ['Relatórios', ChartColumn],
   ['Estoque', Package], ['Patrimônio', Archive], ['Depreciação', TrendingDown],
   ['Fechamento', CalendarCheck], ['Auditoria', ClipboardList],
 ] as const
 
 function SidebarNavigation({ onNavigate }: { onNavigate?: () => void }) {
   return <>
-      <div className="sidebar-brand"><div className="sidebar-logo-plate"><Logo /></div></div>
+      <div className="sidebar-brand"><Logo surface="dark" /></div>
       <nav aria-label="Navegação principal">
         <ul className="nav-list">
           <li><NavLink end to="/" onClick={onNavigate}><LayoutDashboard aria-hidden />Visão geral</NavLink></li>
           <li><NavLink to="/empresas" onClick={onNavigate}><Building2 aria-hidden />Empresas</NavLink></li>
+          <li><NavLink to="/plano-contas" onClick={onNavigate}><BookOpen aria-hidden />Plano de contas</NavLink></li>
+          <li><NavLink to="/lancamentos" onClick={onNavigate}><ClipboardList aria-hidden />Lançamentos</NavLink></li>
+          <li><NavLink to="/relatorios" onClick={onNavigate}><ChartColumn aria-hidden />Relatórios</NavLink></li>
         </ul>
         <details className="future" open>
           <summary>Próximos módulos</summary>
