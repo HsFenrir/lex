@@ -265,4 +265,6 @@ Usar rótulos em português brasileiro, navegação por teclado, foco visível, 
 | 13C | Estoque, patrimônio, depreciação, operações integradas, fechamento, conciliação e auditoria. |
 | 13D | Validação integrada, revisão visual, IHC, acessibilidade e responsividade. |
 
+O 13C integra 62 dos 64 contratos. As consultas individuais de exercício e competência são complementares para a interface atual. As listagens já retornam os DTOs com identificadores, datas, estados e a origem de continuidade usada no seletor. Para estorno de estoque, a interface usa o contrato existente de consulta de lançamento e verifica sua origem, já que a ficha de produto retorna o UUID vinculado, inclusive nas entradas de abertura. [Inventário de consumo](../frontend/README.md#contratos-do-13c)
+
 O aceite da interface exige qualidade visual profissional, identidade conforme o manual oficial do LEX, navegação intuitiva, heurísticas de usabilidade, operação por teclado, foco visível, feedback e prevenção de erros. WCAG 2.2 AA orienta a verificação de acessibilidade. A conformidade depende de avaliação da interface integrada. O produto entregue usa a API real, preserva precisão monetária e dispensa dados simulados. [Identidade visual](identidade-visual.md) · [Manual oficial](Manual_Identidade_Visual_LEX.pdf)

@@ -8,7 +8,20 @@ LEX remete ao latim *lex* (lei), à estrutura normativa, coerência e responsabi
 
 <img src="assets/lex-logo-principal.png" alt="Assinatura principal LEX, azul-marinho e dourado sobre creme" width="400">
 
-Arte raster original extraída da página 3, com 1069 × 561 px, em RGB sem transparência. Usar a versão principal sobre creme. As versões monocromática e negativa das páginas 7–8 são estudos a conferir e vetorizar antes do uso oficial. Preservar o lettering e as proporções originais da arte. Manter área de proteção de pelo menos 0,5 vez a altura do E em todos os lados. A largura mínima recomendada para a assinatura completa é de 180 px no digital e 35 mm na impressão. Permanecem pendentes a matriz vetorial, o PNG transparente, as versões finais monocromática e negativa e o favicon simplificado para 16–32 px (pp. 3–4, 7–10).
+Arte raster original extraída da página 3, com 1069 × 561 px, em RGB sem transparência. Usar a versão principal sobre creme. O manual prevê as aplicações monocromáticas nas páginas 7–8. Preservar o lettering e as proporções originais da arte. Manter área de proteção de pelo menos 0,5 vez a altura do E em todos os lados. A largura mínima recomendada para a assinatura completa é de 180 px no digital e 35 mm na impressão. A matriz vetorial e o favicon simplificado continuam pendentes (pp. 3–4, 7–10).
+
+## Variantes transparentes de interface
+
+| Arquivo | Origem e aplicação |
+| --- | --- |
+| [lex-logo-positivo.png](../frontend/src/assets/lex-logo-positivo.png) | Raster principal da página 3, conferido pixel a pixel com o PNG oficial do repositório. Usa azul-marinho e dourado do original, com seu gradiente, em login, cadastro e estados de sessão sobre creme. |
+| [lex-logo-negativo.png](../frontend/src/assets/lex-logo-negativo.png) | O estudo da página 8 mostra a assinatura inteira em creme `#FAF4EA` sobre azul institucional `#1C2842`. O arquivo transparente usa a mesma cor de frente e a cobertura suavizada recuperada da arte principal. Aplica-se à sidebar e ao painel mobile. |
+
+O PDF contém ambas as artes como imagens RGB opacas de 1069 × 561 px. A remoção do fundo usou a silhueta alinhada do estudo como referência e estimou a cobertura das bordas na imagem principal. O positivo conserva os pixels RGB do interior da marca e remove a mistura com o creme nas bordas. O negativo aplica o creme ao mesmo canal alfa, com suavização subpixel onde o estudo do manual tinha somente duas cores. O desenvolvedor aprovou os dois derivados para a interface. A variante negativa de aplicação em superfícies escuras tem preenchimento creme uniforme na implementação atual. Ela toma como referência o estudo monocromático negativo da página 8, que usa fundo azul opaco e bordas binárias. A aprovação atual se refere ao derivado transparente e ao seu acabamento digital.
+
+Use o componente `Logo` com `surface="dark"` sobre azul institucional. A aplicação padrão é positiva em superfícies claras. Os PNGs têm as dimensões e proporções originais e ficam em caixas CSS de 200 px ou mais. A marca visível ocupa cerca de 187 px numa caixa de 200 px, acima do mínimo digital de 180 px. A área de proteção combina a margem interna do raster com o espaçamento do layout. Preserve ao menos metade da altura do E. As derivações são específicas da interface. O backend e os PDFs continuam usando a arte principal opaca.
+
+A variante monocromática negativa em creme já está prevista na página 8. O derivado web adapta o fundo e as bordas para aplicação transparente. A atualização do PDF institucional foi retirada do incremento 15. O manual de utilização do sistema continua obrigatório.
 
 ## Paleta oficial (p. 5)
 

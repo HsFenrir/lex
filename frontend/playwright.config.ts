@@ -1,0 +1,23 @@
+import { defineConfig, devices } from '@playwright/test'
+
+const live = process.env.LEX_E2E_LIVE === '1'
+if (live && process.env.LEX_API_TARGET !== 'http://127.0.0.1:18073') {
+  throw new Error('Os testes reais exigem um backend isolado em http://127.0.0.1:18073.')
+}
+
+export default defineConfig({
+  testDir: './e2e',
+  testMatch: live ? '**/*.live.spec.ts' : '**/*.mock.spec.ts',
+  workers: 1,
+  use: {
+    ...devices['Desktop Chrome'],
+    channel: process.env.LEX_BROWSER_CHANNEL || undefined,
+    baseURL: 'http://127.0.0.1:4173',
+    screenshot: 'only-on-failure',
+  },
+  webServer: {
+    command: 'npm run dev -- --port 4173 --strictPort',
+    url: 'http://127.0.0.1:4173',
+    reuseExistingServer: false,
+  },
+})
