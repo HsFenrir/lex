@@ -99,4 +99,4 @@ O 13D organizou os formulários de estoque e suas confirmações, destacou valor
 
 A avaliação dirigida verificou reflow, contraste automatizado, rótulos, seleção, foco, feedback, navegação mobile e interação com diálogos em telas representativas. A referência foi WCAG 2.2 AA. Testes com tecnologias assistivas, avaliação manual de todos os critérios e estudo com usuários ainda são necessários para uma conclusão de conformidade. Indicadores na visão geral continuam opcionais. [Cobertura e resultados](../frontend/README.md#13d--validação-final)
 
-A hospedagem local em mesma origem HTTPS foi definida para o teste acadêmico. A incorporação dos estáticos ao JAR, a implantação efetiva, o preparo da demonstração e a avaliação acadêmica integral permanecem pendentes. [Decisão de hospedagem](andamento.md)
+A hospedagem local em mesma origem HTTPS foi definida para o teste acadêmico. O 14A incorpora os estáticos do Vite ao JAR e restringe o fallback às rotas de navegação. A implantação efetiva, o preparo da demonstração e a avaliação acadêmica integral permanecem pendentes. [Empacotamento e produção](producao.md)

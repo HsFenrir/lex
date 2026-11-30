@@ -431,7 +431,7 @@ O equipamento medido tem Intel Core i7-7500U a 2,70 GHz, dois núcleos físicos,
 
 Parâmetros preliminares para validação no 14 incluem heap inicial de 128 MB e máximo de 1.024 MB, pool JDBC de uma a cinco conexões, uma instância e as quatro operações criptográficas simultâneas existentes. A capacidade para a meta de 30 alunos simultâneos ainda precisa de teste. Autenticação, autorização, CSRF, auditoria e precisão contábil seguem como requisitos.
 
-O incremento 14 deve preparar o perfil de produção e o empacotamento dos estáticos do React no JAR. O fallback da SPA deve atender somente às rotas de navegação previstas, preservando os caminhos de API e assets. Provisionar usuário e permissões próprios para `lex_prod`, garantir cookies seguros e CSRF na origem HTTPS, configurar confiança restrita no proxy e verificar o rate limiting e a capacidade. Executar a suíte Java integral após as alterações de empacotamento ou configuração.
+O PR #1 integrou o 13D à `main` em `789f1fe`. O 14A está apto para commit. O desenvolvedor aprovou 259 testes Java com `scripts/test.ps1`. O empacotamento foi validado com 29 testes Vitest, quatro jornadas reais contra o JAR e as seis jornadas simuladas reaproveitadas do 13D. A publicação segue pendente. A próxima etapa é o 14B, com provisionamento de `lex_prod`, backup e restauração, origem HTTPS e verificação do proxy. O 14C contempla capacidade e rate limiting na hospedagem. [Procedimento e evidências](producao.md)
 
 ## 6. Backlog e riscos
 

@@ -7,15 +7,15 @@ Contratos consolidados após a aprovação técnica do backend em 29/11/2026. A 
 | Área | Verificado no repositório e no terminal |
 | --- | --- |
 | Backend | Java 21 e Spring Boot 4.1.2 no `pom.xml`, com starters MVC, Thymeleaf, Validation, JPA e Flyway, driver PostgreSQL e Maven Wrapper. |
-| Camada web | 64 rotas implementadas. São 52 rotas contábeis JSON, seis de autenticação e seis de download PDF. Páginas e recursos estáticos permanecem na etapa de frontend. |
+| Camada web | 64 rotas implementadas. São 52 rotas contábeis JSON, seis de autenticação e seis de download PDF. O perfil `prod` também serve a SPA e os estáticos do JAR. |
 | Identidade e empresa | Spring Security 7.1.2 autentica por e-mail e senha e mantém a sessão no servidor. Os serviços do 10A gerenciam empresas, calendário e consulta ao plano. A titularidade é validada no serviço pela identidade autenticada. |
 | Contabilidade | Serviços de plano, lançamentos, estorno, abertura, cinco relatórios e fechamento estão disponíveis. `ConsultaContabil` valida o contexto para consultas. Há records de abertura, relatórios e fechamento. A API converte os retornos de entidades em DTOs de saída. |
 | Auditoria | Os serviços do 10C consultam os eventos persistidos por empresa ou por usuário. Os endpoints HTTP entregam uma projeção selecionada dos eventos. |
 | Perfis | `application.yaml` usa `DB_URL`, `DB_USERNAME` e `DB_PASSWORD`. O perfil de teste exige `TEST_DB_URL`, `TEST_DB_USERNAME` e `TEST_DB_PASSWORD`. O perfil `local` permite cookie de sessão em HTTP para desenvolvimento. Flyway ativo, Hibernate em `validate` e `open-in-view: false`. Schema validado na V15. |
 | Ferramentas | Java 21.0.10, Node 24.22.1 e npm 11.19.1 acessíveis, com Node e npm fornecidos pelo ambiente da IDE. Clientes Docker e Compose encontrados. Não foi verificada a disponibilidade do daemon nem de um ambiente externo. |
-| Implantação | Nenhum Dockerfile, Compose, pipeline ou manifesto de hospedagem versionado foi encontrado. O JAR executável do Spring Boot e o PostgreSQL são a base reaproveitável. |
+| Implantação | JAR executável único validado no 14A. O 14B prevê PostgreSQL local dedicado e disponibilização HTTPS pelo Tailscale Funnel. A publicação segue pendente. |
 
-A suíte integral da base `5157c6f` com a correção local do 12A aprovou 253 testes em PostgreSQL 18.4, schema V15. [Validação do backend](validacao-backend.md)
+A suíte integral do 14A aprovou 259 testes em PostgreSQL 18.4, base `lex_test` e schema V15. [Validação do backend](validacao-backend.md)
 
 ## Arquitetura do Plano B
 
@@ -255,6 +255,10 @@ Usar rótulos em português brasileiro, navegação por teclado, foco visível, 
 3. Aplicar e validar V1–V15 no primeiro provisionamento ou atualizar a partir da versão existente. Preservar checksums das migrations aplicadas e manter backup antes do upgrade. Definir credenciais e privilégios das roles no ambiente aprovado.
 4. Publicar em origem única HTTPS com banco e backend em rede privada. Usar a configuração padrão de cookie `Secure` e reservar o perfil `local` ao desenvolvimento HTTP. O padrão ignora cabeçalhos encaminhados. Se a hospedagem exigir recuperar o IP original, permitir acesso ao backend somente pelos proxies autorizados, remover no proxy os cabeçalhos encaminhados enviados pelo cliente e inserir os valores confiáveis. Configurar o Tomcat para confiar somente nos proxies efetivos da topologia. Alunos atrás de um mesmo NAT continuam compartilhando IP, mesmo com o proxy configurado corretamente. Aferir o uso simultâneo da turma no ambiente escolhido, considerando CPU, cotas, timeouts e respostas `429`. [Spring Boot — proxy](https://docs.spring.io/spring-boot/4.1/how-to/webserver.html) · [Tomcat — Remote IP Valve](https://tomcat.apache.org/tomcat-11.0-doc/config/valve.html#Remote_IP_Valve).
 5. Validar também um ambiente local com Java e PostgreSQL como contingência para o ensaio. Docker e Compose são opções de empacotamento a verificar na implantação. A entrega ainda depende de link acessível e manual. [Requisitos acadêmicos](requisitos-academicos.md).
+
+## Distribuição em origem única
+
+O perfil `prod` serve as rotas previstas do React e os estáticos compilados no mesmo JAR da API. Os contratos HTTP e de PDF preservam as regras de sessão, autorização e CSRF. O endereço TCP do peer continua sendo usado para o rate limiting até que a origem dos cabeçalhos do Funnel seja validada. [Empacotamento e configuração](producao.md)
 
 ## Plano do incremento 13
 

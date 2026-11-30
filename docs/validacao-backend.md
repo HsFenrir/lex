@@ -1,8 +1,8 @@
 # LEX — Validação técnica do backend
 
-**APTO PARA INTEGRAÇÃO E PREPARAÇÃO DA IMPLANTAÇÃO.** Parecer do backend de 29/11/2026. O incremento 12 identificou perda de trilha em operações de escrita. O 12A resolveu o impedimento de RA09 e RA21 para as operações cobertas a partir da correção. O 13D validou o frontend integrado. Demonstração, implantação, link público e manual de utilização continuam pendentes. [Evidências da interface](../frontend/README.md#13d--validação-final)
+**14A APTO PARA COMMIT.** Parecer de 29/11/2026 após aprovação da suíte Java integral e validação do JAR. O 12A resolveu o impedimento de RA09 e RA21 para as operações cobertas pela correção. O 13D validou o frontend integrado. Demonstração, implantação, link público e manual de utilização continuam pendentes. [Resultados do 14A](#empacotamento-e-preparação-da-implantação)
 
-## Base e evidências da regressão
+## Base e evidências históricas do 12A
 
 - Checkpoint publicado do 11B: `5157c6f95b11184e68e08f58df02964fd2046b8f`, presente nas referências locais `HEAD`, `main`, `origin/main` e `origin/HEAD`. O código validado inclui as alterações do 12A na árvore de trabalho.
 - Execução integral do desenvolvedor em 29/11/2026 às 02:53:07 (UTC−03:00), em 06:11 min, com `BUILD SUCCESS`. Os 21 XMLs Surefire somam 253 testes, zero falhas, zero erros e zero ignorados. São 249 cenários anteriores e quatro novos MVC.
@@ -80,12 +80,14 @@ Eventos já persistidos foram preservados. Operações antigas sem trilha seguem
 
 ## Empacotamento e preparação da implantação
 
-`.\mvnw.cmd -o -DskipTests package` concluiu com `BUILD SUCCESS`. O JAR executável em `target/lex-0.0.1-SNAPSHOT.jar` contém classes da aplicação, configurações, migrations V1–V15, logo de classpath, OpenPDF 3.0.6, módulo de fontes com Liberation Sans e avisos de licenciamento. A correção editorial remove somente a linha vazia excedente ao fim de `lex-third-party-notices.txt`. O artefato foi inspecionado e ainda precisa de validação de execução no ambiente externo.
+O 14A adicionou a distribuição da SPA e o perfil de produção após o merge em `789f1fe`. O desenvolvedor executou `.\scripts\test.ps1` em PostgreSQL 18.4, base `lex_test` e schema V15. O Maven terminou com `BUILD SUCCESS` em 7 min 41 s, às 23h45min37s de 29/11/2026 (UTC−03:00).
 
-O ambiente público deve usar banco persistente segregado, configuração externa de datasource, HTTPS e cookies seguros. Configurar proxy de confiança conforme a topologia, desligar logs SQL desnecessários e preservar os checksums das migrations. Verificar a classificação e eventual rotação de credenciais históricas se eram reais. A validação final não acessou bancos nem iniciou a aplicação.
+Foram 259 testes, com zero falhas, erros ou ignorados, em 22 classes. Foram compiladas 114 fontes Java principais e 23 de teste. Os seis testes de `DistribuicaoSpaTest` passaram.
+
+O JAR único foi inspecionado e executado em ambiente descartável. O frontend passou em 29 testes Vitest e quatro jornadas Playwright reais contra o JAR. As seis jornadas simuladas do 13D foram reaproveitadas. O desenvolvedor conferiu o SHA-256 do artefato antes da suíte. O `clean` removeu o JAR de `target`, e a implantação requer um novo empacotamento. [Empacotamento e validação](producao.md)
 
 ## Próxima etapa
 
-**Incremento 14 — Preparação da implantação.** A hospedagem será local, em mesma origem HTTPS, com prova de capacidade no equipamento da apresentação. A suíte Java integral deverá ser reexecutada após as alterações de empacotamento ou configuração. [Plano e contratos](integracao-web.md#plano-do-incremento-13) · [Hospedagem definida](andamento.md#hospedagem-definida-para-o-teste-acadêmico)
+**Incremento 14B — Preparação da implantação.** A etapa prevê `lex_prod` e usuário dedicado, backup e restauração, origem HTTPS pública e validação do proxy. A prova de capacidade no equipamento da apresentação pertence ao 14C. [Hospedagem definida](andamento.md#hospedagem-definida-para-o-teste-acadêmico)
 
 A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026. Conformidade integral de acessibilidade, capacidade, implantação, link, manual e demonstração requerem evidência própria.

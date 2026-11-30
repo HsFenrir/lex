@@ -9,6 +9,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import jakarta.servlet.http.HttpSession;
 import jakarta.servlet.ServletException;
+import org.springframework.beans.factory.ObjectProvider;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
 import org.springframework.context.annotation.Bean;
@@ -36,6 +37,7 @@ import org.springframework.security.web.csrf.CsrfFilter;
 import org.springframework.security.web.csrf.HttpSessionCsrfTokenRepository;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
+import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
 import tools.jackson.databind.json.JsonMapper;
 
@@ -107,8 +109,11 @@ class SegurancaWeb {
                                   HttpSessionCsrfTokenRepository csrf, CookieClearingLogoutHandler cookie,
                                   UsuarioRepository usuarios, AuditoriaAutenticacao auditoria,
                                   LimiteAutenticacao limite, ConfiguracaoLimitesAutenticacao configLimites,
-                                  JsonMapper json) throws Exception {
+                                  JsonMapper json, ObjectProvider<DistribuicaoSpa> spa) throws Exception {
         var rotasApi = ApiContabil.rotas();
+        var distribuicaoSpa = spa.getIfAvailable();
+        RequestMatcher recursosPublicos = distribuicaoSpa == null
+                ? request -> false : distribuicaoSpa.recursosPublicos();
         var logoutPost = PathPatternRequestMatcher.withDefaults().matcher(HttpMethod.POST, BASE + "/logout");
         return http
                 .csrf(config -> config.csrfTokenRepository(csrf))
@@ -133,6 +138,7 @@ class SegurancaWeb {
                         .requestMatchers(HttpMethod.GET, BASE + "/me").authenticated()
                         .requestMatchers(HttpMethod.POST, BASE + "/logout", BASE + "/senha").authenticated()
                         .requestMatchers(rotasApi).authenticated()
+                        .requestMatchers(recursosPublicos).permitAll()
                         .anyRequest().denyAll())
                 .logout(config -> config
                         .logoutRequestMatcher(request -> logoutPost.matches(request)

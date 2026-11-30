@@ -19,6 +19,7 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | [Integração web](docs/integracao-web.md) | Contratos HTTP, downloads PDF e arquitetura de integração |
 | [Guia frontend](docs/guia-frontend.md) | Arquitetura, Design System e critérios de integração da interface |
 | [Frontend local](frontend/README.md) | Instalação, proxy, testes e build dos incrementos 13A–13D |
+| [Empacotamento e produção](docs/producao.md) | JAR único, configuração externa e hospedagem |
 | [Identidade visual](docs/identidade-visual.md) | Diretrizes da marca aprovada e implementação de interface |
 | [Manual de identidade visual (PDF)](docs/Manual_Identidade_Visual_LEX.pdf) | Referência oficial da marca, versão acadêmica 1.0 |
 | [AGENTS.md](AGENTS.md) | Orientações para desenvolvimento assistido por agentes |
@@ -37,11 +38,11 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | Auditoria | Histórico empresarial e pessoal com trilha de escrituração manual, abertura, estornos e catálogo complementada no 12A |
 | API HTTP | 64 endpoints, sendo seis de autenticação, 52 contábeis e seis de exportação PDF |
 | PDFs | Histórico integral dos lançamentos, Diário, Razão integral, Balancete, Balanço Patrimonial e DRE. O Razão aceita emissão individual pela mesma rota |
-| Interface, implantação e manual | Frontend funcional validado no 13D e apto para integração à main. Implantação, link público e manual de utilização pendentes |
+| Interface, implantação e manual | Frontend integrado à main pelo PR #1 em `789f1fe`. JAR único validado no 14A. Implantação, link público e manual de utilização pendentes |
 
-O checkpoint publicado do backend é `94175c2cd8699450f67e037410c014900d2d9511`, com a correção de auditoria do 12A. A validação de 29/11/2026 cobre essa correção. Às 02:53:07 (UTC−03:00), a suíte terminou em 06:11 min com `BUILD SUCCESS` e **253 testes aprovados**, com zero falhas, erros ou ignorados. Foram compiladas **112 fontes principais Java e 22 fontes de teste**, com **21 classes de teste executadas**, em PostgreSQL 18.4 com schema V15. [Evidências e parecer](docs/validacao-backend.md)
+O **14A está apto para commit**. A suíte oficial aprovou **259 testes Java**, com zero falhas, erros ou ignorados, em PostgreSQL 18.4, base `lex_test` e schema V15. Passaram também **29 testes Vitest** e **quatro jornadas reais Playwright** contra o JAR. As seis jornadas simuladas foram reaproveitadas do 13D. A próxima etapa é o **14B**, que trata do provisionamento e da implantação. [Evidências e parecer](docs/validacao-backend.md)
 
-O backend está apto para integração e preparação da implantação. O **13A** foi publicado na branch `feat/frontend-contingencia` no commit `b010005c56f0b51a63a8b8c8b2bf6f711f82533f`. Ele integra autenticação, gestão empresarial e calendário e estabelece o Design System em React + TypeScript.
+O **13A** foi publicado na branch `feat/frontend-contingencia` no commit `b010005c56f0b51a63a8b8c8b2bf6f711f82533f`. Ele integra autenticação, gestão empresarial e calendário e estabelece o Design System em React + TypeScript.
 
 O **13C**, publicado em `2fb9f2e5ef1ce64abcc77f7694ed2bce3888c86b`, completou a integração dos módulos e levou o total a **62 contratos**. As listagens de exercício e competência já fornecem os campos usados pela interface. O **13D** validou os fluxos integrados e refinou estoque, conciliação, patrimônio, auditoria e tabelas. Passaram typecheck, lint, build, 29 testes Vitest e dez jornadas Playwright, quatro reais e seis simuladas. A avaliação de acessibilidade foi dirigida a telas e comportamentos representativos. [Execução, cobertura e evidências](frontend/README.md)
 
@@ -54,7 +55,7 @@ A diretriz acadêmica dispensa o modelo específico de DRE. A estrutura atual, a
 - PostgreSQL (18.4 no ambiente validado), Flyway e Maven Wrapper.
 - OpenPDF 3.0.6 e fonte incorporada Liberation Sans para geração dos documentos.
 - JUnit e testes de integração em PostgreSQL isolado.
-- O Plano B usa React 19.3.1, TypeScript 6.0.3, Vite 8.4.0, React Router 8.5.3 e TanStack Query 5.108.4. O proxy local mantém API e interface na mesma origem. A distribuição estática na mesma origem HTTPS permanece prevista para a integração com o JAR. [Integração web](docs/integracao-web.md)
+- React 19.3.1, TypeScript 6.0.3, Vite 8.4.0, React Router 8.5.3 e TanStack Query 5.108.4. Em desenvolvimento, o proxy do Vite mantém API e interface na mesma origem. Em produção, Spring Boot serve a API e os estáticos do React no mesmo JAR. [Integração web](docs/integracao-web.md)
 
 As regras de negócio ficam nos serviços e no domínio contábil. A API valida identidade e entrada, e a composição PDF reutiliza os dados dos serviços.
 
@@ -81,7 +82,9 @@ lex/
 ├── pom.xml
 ├── mvnw / mvnw.cmd
 ├── docs/
+├── frontend/
 ├── scripts/
+│   ├── package-prod.ps1
 │   └── test.ps1
 └── src/
     ├── main/
@@ -107,7 +110,7 @@ lex/
         └── resources/application-test.yaml
 ```
 
-O frontend fica em `frontend/`. O build gera `frontend/dist/`, com HTML, recursos estáticos e avisos de licença. O empacotamento com o backend é uma etapa posterior.
+O build gera `frontend/dist/`, com HTML, recursos estáticos e avisos de licença. O script incorpora essa saída ao JAR e verifica seu conteúdo.
 
 ## Identidade visual
 
@@ -149,6 +152,49 @@ O comando pressupõe banco provisionado e variáveis configuradas. Com o backend
 
 Executar em uma sessão PowerShell dedicada. O script solicita a senha de `lex_test_runner` e usa `psql` para verificar `lex_test` em `127.0.0.1:5432`, a identidade da role e a ausência de privilégio `CONNECT` em `lex_dev`. Ele configura e limpa as variáveis de teste. O Maven roda em modo offline por padrão. Use `-Online` quando for necessário obter dependências. [Ambiente de execução](docs/andamento.md#4-ambiente-de-execução).
 
+Para executar o frontend em desenvolvimento, use Node 24, `npm ci` e `npm run dev` com o backend no perfil `local`. [Instalação e validação do frontend](frontend/README.md)
+
+## Compilar e executar em produção
+
+1. **Prepare as ferramentas.** Para compilar no Windows, use PowerShell, JDK 21, Node 24 compatível com `frontend/package.json`, npm e o Maven Wrapper do repositório. Para executar o JAR, use Java 21 e PostgreSQL 18 local.
+2. **Gere o JAR a partir da raiz.** A opção `-Offline` se aplica ao Maven e pressupõe dependências Maven em cache. O `npm ci` poderá precisar de conectividade conforme seu cache e configuração.
+
+   ```powershell
+   .\scripts\package-prod.ps1 -Offline
+   ```
+
+   O resultado fica em `target/lex-0.0.1-SNAPSHOT.jar`. O `clean` da suíte oficial removeu o JAR validado pelo 14A. Gere o artefato novamente antes da implantação.
+
+3. **Aguarde o provisionamento da base de produção.** O 14B provisionará a base local `lex_prod` e seu usuário dedicado. `lex_dev` é exclusiva de desenvolvimento e `lex_test` é exclusiva da suíte oficial. O perfil `prod` aplica as migrations Flyway e valida o schema.
+
+   | Variável externa | Valor ou finalidade |
+   | --- | --- |
+   | `DB_URL` | Obrigatória. `jdbc:postgresql://127.0.0.1:5432/lex_prod` após o provisionamento |
+   | `DB_USERNAME` | Obrigatória. Usuário dedicado de produção |
+   | `DB_PASSWORD` | Obrigatória. Senha fornecida temporariamente ao processo |
+   | `DB_POOL_MAX` | Opcional. Máximo de cinco conexões por padrão |
+   | `DB_POOL_MIN` | Opcional. Mínimo de uma conexão ociosa por padrão |
+
+4. **Inicie em uma sessão PowerShell dedicada**, a partir da raiz, após o provisionamento. O prompt da senha usa entrada protegida e mantém o valor literal fora do histórico. A variável de senha é removida ao sair do bloco.
+
+   ```powershell
+   $env:DB_URL = 'jdbc:postgresql://127.0.0.1:5432/lex_prod'
+   $env:DB_USERNAME = Read-Host 'Usuario dedicado de producao'
+   $senhaLex = Read-Host 'Senha do PostgreSQL' -AsSecureString
+   try {
+       $env:DB_PASSWORD = [pscredential]::new($env:DB_USERNAME, $senhaLex).GetNetworkCredential().Password
+       java -Xms128m -Xmx1024m -jar .\target\lex-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
+   } finally {
+       Remove-Item Env:DB_PASSWORD -ErrorAction SilentlyContinue
+       $senhaLex.Dispose()
+   }
+   ```
+
+5. **Acesse `http://127.0.0.1:18080`** no computador que executa o JAR. Para encerrar, pressione **Ctrl+C** no terminal da aplicação. O 14A validou o perfil em HTTP local com banco descartável e porta alternativa.
+6. **Disponibilize via HTTPS após a validação do 14B.** O endereço pretendido é `https://lex.tailb867df.ts.net/`. A aplicação ainda aguarda publicação. Durante a apresentação, o acesso dependerá da execução local do LEX e do Tailscale Funnel ativo.
+
+[Referência operacional complementar](docs/producao.md)
+
 ## Regras de desenvolvimento
 
 - Implementar em incrementos pequenos, revisar diffs e executar a suíte relevante antes de integrar alterações de código.
@@ -162,7 +208,7 @@ Executar em uma sessão PowerShell dedicada. O script solicita a senha de `lex_t
 
 ## Colaboração
 
-O Plano A era a iniciativa do colaborador. Como não houve desenvolvimento verificável desse plano, a execução segue pelo **Plano B**, com React + TypeScript e Codex como ferramenta principal. A branch do Plano B é `feat/frontend-contingencia`. A interface aplica a identidade oficial do LEX, e a revisão do 13A verificou navegação por teclado, foco em diálogo, contexto recolhível e reflow nas quatro resoluções de referência. [Plano de integração](docs/integracao-web.md#plano-do-incremento-13)
+O Plano B foi desenvolvido em React + TypeScript na branch `feat/frontend-contingencia` e integrado à `main`. A interface aplica a identidade oficial do LEX, e a revisão do 13A verificou navegação por teclado, foco em diálogo, contexto recolhível e reflow nas quatro resoluções de referência. [Plano de integração](docs/integracao-web.md#plano-do-incremento-13)
 
 Sincronizar a branch principal antes do trabalho e combinar alterações em contratos HTTP, DTOs, segurança e arquivos compartilhados. Manter commits focados e revisar diffs antes da integração controlada na `main`.
 
@@ -170,4 +216,4 @@ O frontend pode usar fixtures fictícias explicitamente marcadas enquanto integr
 
 ## Entrega acadêmica
 
-A entrega deverá incluir link funcional, manual de utilização e demonstração dos fluxos obrigatórios. Hospedagem, endereço público e licença de distribuição ainda não estão definidos nesta documentação. Não presumir que o código possui licença de software livre na ausência de arquivo de licença aprovado.
+A entrega deverá incluir link funcional, manual de utilização e demonstração dos fluxos obrigatórios. O manual permanece pendente. A hospedagem prevista é no computador da apresentação, com entrada HTTPS pelo Tailscale Funnel. O endereço pretendido é `https://lex.tailb867df.ts.net/`. O LEX aguarda publicação e a disponibilidade será limitada ao período em que a aplicação e o túnel estiverem ativos. A licença de distribuição do projeto permanece por definir.

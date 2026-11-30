@@ -142,7 +142,11 @@ O 13C está apto para commit. Typecheck, lint, build e 29 testes Vitest passaram
 
 ## Distribuição e próxima etapa
 
-O Vite emite `dist/index.html`, `dist/assets/` com nomes versionados por hash e `dist/licencas/`. A hospedagem definida para o teste acadêmico usa o JAR no Windows, PostgreSQL local e Tailscale Funnel na mesma origem HTTPS. A integração de produção segue pendente. O roteamento usa URLs SPA e requer fallback de navegação para `index.html` nas rotas conhecidas, inclusive em acesso direto e recarregamento. O fallback deve excluir a API e os recursos estáticos. A integração de produção exige autorização explícita das páginas e dos assets previstos na configuração vigente de negação padrão do Spring Security. [Topologia e validações pendentes](../docs/andamento.md#hospedagem-definida-para-o-teste-acadêmico)
+O Vite emite `dist/index.html`, `dist/assets/` com nomes versionados por hash e `dist/licencas/`. O 14A incorpora essa saída ao JAR e encaminha somente as rotas conhecidas para o HTML da SPA. A hospedagem prevista usa Windows, PostgreSQL local e Tailscale Funnel na mesma origem HTTPS. [Empacotamento e configuração](../docs/producao.md)
+
+No 14A, passaram typecheck, lint, build, 29 testes Vitest e quatro jornadas reais Playwright no Edge contra o JAR. As seis jornadas simuladas foram reaproveitadas do 13D. O empacotamento está validado e a publicação segue pendente para o 14B.
+
+Para repetir as jornadas reais contra o JAR, verifique primeiro a identidade do PostgreSQL descartável e inicie o artefato com o perfil `prod` e `--server.port=18073`. Em uma sessão de teste, configure `LEX_E2E_LIVE=1`, `LEX_E2E_PACKAGED=1`, `LEX_API_TARGET=http://127.0.0.1:18073` e, para Edge, `LEX_BROWSER_CHANNEL=msedge`. Execute `npm run test:browser` em `frontend/`. Esse modo aponta o navegador para o JAR e omite novas capturas das jornadas. A validação HTTPS pública pertence ao 14B.
 
 O próximo incremento prepara a implantação no Windows e o teste de capacidade. O cadastro empresarial normal provisiona o plano e o calendário. A revisão acadêmica com usuários e a avaliação integral de acessibilidade dependem de evidência específica.
 
