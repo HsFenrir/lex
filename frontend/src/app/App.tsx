@@ -10,6 +10,11 @@ import { EntriesPage } from '../features/accounting/EntriesPage'
 import { EntryFormPage } from '../features/accounting/EntryForms'
 import { EntryDetailPage } from '../features/accounting/EntryDetailPage'
 import { ReportsPage } from '../features/accounting/ReportsPage'
+import { StockOpeningPage, StockPage } from '../features/operations/StockPage'
+import { AssetsPage } from '../features/operations/AssetsPage'
+import { ClosingPage } from '../features/operations/ClosingPage'
+import { AuditPage } from '../features/operations/AuditPage'
+import { OperationalRoute } from '../features/operations/shared'
 import { AppShell } from '../layouts/AppShell'
 
 function Protected() {
@@ -37,6 +42,19 @@ export function App() {
       <Route path="/lancamentos/:empresaId/:id/estornar" element={<EntryDetailPage reversal />} />
       <Route path="/saldos-iniciais" element={<EntryFormPage opening />} />
       <Route path="/relatorios" element={<ReportsPage />} />
+      <Route element={<OperationalRoute />}>
+        <Route path="/estoque" element={<StockPage />} />
+        <Route path="/estoque/produtos/:id" element={<StockPage />} />
+        <Route path="/estoque/inicial" element={<StockOpeningPage />} />
+        <Route path="/patrimonio" element={<AssetsPage />} />
+        <Route path="/patrimonio/ativos/:id" element={<AssetsPage />} />
+        <Route path="/patrimonio/aquisicao" element={<AssetsPage mode="acquisition" />} />
+        <Route path="/patrimonio/inicial" element={<AssetsPage mode="opening" />} />
+        <Route path="/depreciacao" element={<AssetsPage mode="depreciation" />} />
+        <Route path="/fechamento" element={<ClosingPage />} />
+      </Route>
+      <Route path="/auditoria" element={<AuditPage />} />
+      <Route path="/auditoria/pessoal" element={<AuditPage personal />} />
       <Route path="/conta" element={<AccountPage />} />
       <Route path="*" element={<EmptyState title="Página indisponível"><ActionLink to="/">Voltar à visão geral</ActionLink></EmptyState>} />
     </Route>

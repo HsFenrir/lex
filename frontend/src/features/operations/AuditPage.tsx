@@ -1,0 +1,113 @@
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
+import { ActionLink, Alert, Button, DataTable, EmptyState, Input, PageHeader, Pagination, Select } from '../../components/ui'
+import { readField } from '../../hooks/use-command'
+import { useSession } from '../auth/session'
+import { useCompanyContext, companyPath } from '../companies/context'
+import { params } from '../accounting/model'
+import { ContextRequired } from '../accounting/Controls'
+import { QueryContent } from './shared'
+import type { AuditDetails, AuditPage as AuditResult } from './types'
+
+const actions: Record<string, string> = {
+  CANCELAR_RASCUNHO_MANUAL: 'Cancelamento de rascunho manual',
+  REGISTRAR_SALDOS_INICIAIS: 'Registro de saldos iniciais',
+  ENCERRAR_PERIODO: 'Encerramento de competência',
+  ENCERRAR_EXERCICIO: 'Encerramento de exercício',
+  TRANSPORTAR_SALDOS: 'Transporte de saldos',
+  COMPRA: 'Registro de compra',
+  VENDA: 'Registro de venda',
+  AQUISICAO: 'Aquisição patrimonial',
+  IMPORTAR_SALDO_INICIAL: 'Importação de saldo inicial',
+  CADASTRAR_PRODUTO: 'Cadastro de produto',
+  ALTERAR_ATIVIDADE_PRODUTO: 'Alteração da atividade de produto',
+  REGISTRAR_DISPONIBILIDADE: 'Registro de disponibilidade para uso',
+  APROPRIAR_DEPRECIACAO: 'Apropriação de depreciação',
+  ESTORNAR: 'Estorno operacional',
+  REMOVER_PARTIDA: 'Remoção de partida',
+  INCLUIR_PARTIDA: 'Inclusão de partida',
+}
+
+export function AuditPage({ personal = false }: { personal?: boolean }) {
+  const context = useCompanyContext()
+  return <>
+    <PageHeader title={personal ? 'Histórico pessoal' : 'Auditoria empresarial'}
+      description="Consulte eventos registrados pelo LEX. Operações anteriores à trilha correspondente podem não ter evento."
+      action={<ActionLink secondary to={personal ? '/auditoria' : '/auditoria/pessoal'}>{personal ? 'Auditoria empresarial' : 'Histórico pessoal'}</ActionLink>} />
+    {personal || context.company ? <AuditList key={personal ? 'personal' : context.company?.id} personal={personal} /> : <ContextRequired />}
+  </>
+}
+
+const dateTime = new Intl.DateTimeFormat('pt-BR', { dateStyle: 'short', timeStyle: 'short' })
+
+function AuditList({ personal }: { personal: boolean }) {
+  const { user, http } = useSession()
+  const { company, companies } = useCompanyContext()
+  const options = companies.data ?? []
+  const [filters, setFilters] = useState<Record<string, string>>({})
+  const [page, setPage] = useState(0)
+  const [error, setError] = useState('')
+  const path = personal ? '/auditoria/pessoal' : companyPath(company!.id) + '/auditoria'
+  const query = useQuery({
+    queryKey: ['private', user!.usuarioId, 'audit', path, filters, page],
+    queryFn: ({ signal }) => http.request<AuditResult>(path + params({ ...filters, pagina: String(page), tamanho: '20' }), { signal }),
+  })
+  return <>
+    <form className="card account-filters" onSubmit={event => {
+      event.preventDefault()
+      const data = new FormData(event.currentTarget)
+      const inicio = readField(data, 'inicio')
+      const fim = readField(data, 'fim')
+      if (inicio && fim && new Date(inicio) > new Date(fim)) { setError('O início deve ser anterior ou igual ao fim.'); return }
+      setError('')
+      setPage(0)
+      setFilters({
+        inicio: inicio ? new Date(inicio).toISOString() : '', fim: fim ? new Date(fim).toISOString() : '',
+        acao: readField(data, 'acao').trim(), entidade: readField(data, 'entidade').trim(),
+        entidadeId: readField(data, 'entidadeId').trim(), ...(personal ? { empresaId: readField(data, 'empresaId') } : {}),
+      })
+    }}>
+      {personal && <Select label="Empresa do histórico" name="empresaId"><option value="">Todas as empresas</option>
+        {options.map(item => <option key={item.id} value={item.id}>{item.razaoSocial}</option>)}</Select>}
+      <div className="account-two"><Input label="Início (horário local)" name="inicio" type="datetime-local" />
+        <Input label="Fim (horário local)" name="fim" type="datetime-local" /></div>
+      <div className="account-two">
+        <Input label="Código da ação" name="acao" list="audit-actions" />
+        <datalist id="audit-actions">{Object.entries(actions).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</datalist>
+        <Input label="Código da entidade" name="entidade" />
+      </div>
+      <Input label="Referência da entidade (UUID)" name="entidadeId"
+        pattern="[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" />
+      {error && <Alert tone="error">{error}</Alert>}
+      <div><Button type="submit">Aplicar filtros</Button></div>
+    </form>
+    <QueryContent query={query}>{data => <>
+      {data.eventos.length ? <DataTable label="Eventos de auditoria" headers={['Momento', 'Responsável', 'Operação', 'Entidade e referência', 'Empresa']}>
+        {data.eventos.map(event => <tr key={event.id}>
+          <td><time dateTime={event.ocorridoEm}>{dateTime.format(new Date(event.ocorridoEm))}</time></td>
+          <td>{event.usuarioId === user?.usuarioId ? user.nome : event.usuarioId}</td>
+          <th scope="row">{actions[event.acao] ?? event.acao}{actions[event.acao] && <small>{event.acao}</small>}</th>
+          <td>{event.entidade}<small className="audit-reference">{event.entidadeId}</small>
+            {(event.anteriores || event.novos) && <details><summary>Ver detalhes</summary>
+              {event.anteriores && <AuditFields label="Antes" detail={event.anteriores} />}
+              {event.novos && <AuditFields label="Depois" detail={event.novos} />}
+            </details>}</td>
+          <td>{options.find(item => item.id === event.empresaId)?.razaoSocial ?? event.empresaId ?? 'Sem empresa'}</td>
+        </tr>)}
+      </DataTable> : <EmptyState title="Nenhum evento no recorte" />}
+      {(page > 0 || data.temProxima) && <Pagination page={page} next={data.temProxima} onChange={setPage} />}
+    </>}</QueryContent>
+  </>
+}
+
+function AuditFields({ label, detail }: { label: string; detail: AuditDetails }) {
+  function fields(values: Record<string, string>) {
+    return <dl className="audit-fields">{Object.entries(values).map(([name, value]) =>
+      <div key={name}><dt>{name}</dt><dd>{value}</dd></div>)}</dl>
+  }
+  return <section className="audit-detail"><h2>{label}</h2>
+    {fields(detail.campos)}
+    {detail.competencias.length > 0 && <><p>Competências</p>{detail.competencias.map((item, index) => <div key={index}>{fields(item)}</div>)}</>}
+    {!!detail.partidas?.length && <><p>Partidas disponíveis</p>{detail.partidas.map((item, index) => <div key={index}>{fields(item)}</div>)}</>}
+  </section>
+}

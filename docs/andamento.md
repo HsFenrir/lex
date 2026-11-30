@@ -198,7 +198,7 @@ Na falta de classificação explícita, a resolução usa ancestrais sintéticos
 
 O PL apresentado soma o PL escriturado e o resultado líquido ainda remanescente nas contas de resultado na data-base. Lucro aumenta o PL e prejuízo o reduz. Uma futura transferência escriturada reduz o remanescente e evita duplicidade. A diferença é calculada por ativo menos passivo menos PL. A suíte cruza os saldos do BP com o Razão e os movimentos da DRE com o Balancete, além de conferir a correspondência do resultado remanescente com o BP.
 
-A DRE agrupa movimentos por conta, tipo e origem, preservando também a origem do original estornado. Separa movimentos econômicos, saldos importados na abertura, estornos de abertura e acumulado do exercício até o fim do recorte. O saldo importado entra no resultado demonstrado quando o recorte começa no início do exercício e alcança a abertura. Nos recortes parciais que atingem esse histórico, o relatório sinaliza a falta de detalhamento e expõe a abertura separadamente quando ela está no intervalo. Os estornos afetam as respectivas datas contábeis. A DRE usa modelo próprio aprovado pelo desenvolvedor. A disponibilidade do modelo do professor permanece como ressalva acadêmica.
+A DRE agrupa movimentos por conta, tipo e origem, preservando também a origem do original estornado. Separa movimentos econômicos, saldos importados na abertura, estornos de abertura e acumulado do exercício até o fim do recorte. O saldo importado entra no resultado demonstrado quando o recorte começa no início do exercício e alcança a abertura. Nos recortes parciais que atingem esse histórico, o relatório sinaliza a falta de detalhamento e expõe a abertura separadamente quando ela está no intervalo. Os estornos afetam as respectivas datas contábeis. A DRE usa modelo próprio aprovado pelo desenvolvedor. A revisão do 13C registra a alteração da diretriz acadêmica que dispensou o modelo específico.
 
 A V7 acrescentou `ENCERRAMENTO`. A consulta da DRE exclui os movimentos técnicos identificados por essa origem, inclusive eventuais reversões identificadas pela origem do original. Os movimentos econômicos, os estornos ordinários e o tratamento da abertura de migração são preservados.
 
@@ -356,7 +356,7 @@ Os testes do 7A usam partidas de fixture para satisfazer o vínculo obrigatório
 
 - O incremento 12 considerou o backend impedido pela perda de trilha de modificações, em especial partidas removidas e rascunhos de estorno cancelados, com impacto em RA09 e RA21.
 - O 12A grava eventos na mesma transação da escrituração manual, abertura, estorno manual e alterações de catálogo. As consultas empresarial e pessoal recuperam dados contábeis de exclusões sem depender da entidade removida. Os eventos antigos foram preservados e o histórico de operações anteriores sem registro continua incompleto.
-- Parecer definitivo em 29/11/2026: **APTO PARA INTEGRAÇÃO E PREPARAÇÃO DA IMPLANTAÇÃO**. São 64 endpoints, V1–V15 preservadas e JAR executável empacotado offline com o código corrigido. Frontend, validação integrada, hospedagem, capacidade no ambiente público, link e manual continuam pendentes. A ausência do modelo de DRE do professor limita a conferência externa. [Matriz e parecer](validacao-backend.md)
+- Parecer definitivo em 29/11/2026: **APTO PARA INTEGRAÇÃO E PREPARAÇÃO DA IMPLANTAÇÃO**. São 64 endpoints, V1–V15 preservadas e JAR executável empacotado offline com o código corrigido. O estado posterior da integração e da implantação está registrado na revisão do 13C. [Matriz e parecer](validacao-backend.md)
 
 
 ## 4. Ambiente de execução
@@ -393,19 +393,35 @@ Typecheck, lint e build passaram. O Vitest aprovou 21 testes. O Playwright aprov
 
 ### 13B — Revisão definitiva em 29/11/2026
 
-**APTO para commit** na branch do Plano B. O 13B adiciona 23 contratos e leva o total a 40. Estão disponíveis plano de contas, saldos iniciais, escrituração manual e estorno, Diário, Razão, Balancete, BP, DRE e seis endpoints PDF. O parser preserva números `Long` pela leitura do token JSON original, e os totais de partidas usam centavos em `BigInt`. Os saldos e resultados dos relatórios vêm do backend.
+**Publicado** na branch `feat/frontend-contingencia` em `ab1768ff8bf0268a99e98da02deee81c6d2f85fc`. O 13B adicionou 23 contratos e levou o total a 40. Estão disponíveis plano de contas, saldos iniciais, escrituração manual e estorno, Diário, Razão, Balancete, BP, DRE e seis endpoints PDF. O parser preserva números `Long` pela leitura do token JSON original, e os totais de partidas usam centavos em `BigInt`. Os saldos e resultados dos relatórios vêm do backend.
 
-Typecheck, lint e build passaram. Os 26 testes Vitest e os seis Playwright passaram. Os dois cenários reais rodaram em PostgreSQL 18.4 isolado com schema V15. No cenário didático, abertura de R$ 1.000,00 e venda de R$ 250,50 produziram R$ 1.250,50 nos totais de débitos e créditos do Diário e Balancete, no saldo final de Caixa e no ativo e PL do BP, com diferença patrimonial zero. A DRE mostrou R$ 250,50 de resultado líquido. Foram verificados sete PDFs, contando as duas modalidades do Razão. A ressalva de RA06 continua aplicável, pois o modelo do professor não foi disponibilizado.
+Typecheck, lint e build passaram. Os 26 testes Vitest e os seis Playwright passaram. Os dois cenários reais rodaram em PostgreSQL 18.4 isolado com schema V15. No cenário didático, abertura de R$ 1.000,00 e venda de R$ 250,50 produziram R$ 1.250,50 nos totais de débitos e créditos do Diário e Balancete, no saldo final de Caixa e no ativo e PL do BP, com diferença patrimonial zero. A DRE mostrou R$ 250,50 de resultado líquido. Foram verificados sete PDFs, contando as duas modalidades do Razão.
 
 A revisão bloqueia a confirmação com edição local de partida e bloqueia novos envios enquanto a resposta perdida não puder ser reconciliada pela consulta. O cenário simulado verifica o bloqueio mesmo quando a primeira leitura ainda não mostra a partida. Capturas finais e comandos estão no [README do frontend](../frontend/README.md).
 
-O próximo incremento é o **13C**, voltado aos módulos operacionais, fechamento e auditoria. A validação integrada de estoque, CMV e patrimônio fica para essa etapa e para a revisão do conjunto.
+### 13C — Revisão definitiva dos módulos operacionais
+
+**APTO para commit.** O 13C preserva 40 contratos e acrescenta 22, com oito de estoque, nove de patrimônio e depreciação, três de conciliação e fechamento e dois de auditoria. As consultas individuais de exercício e competência são complementares, pois as listagens retornam os dados necessários ao contexto. A regressão verificou recuperação de escrita incerta e o bloqueio de reenvio ao alternar compra e venda. A ficha de estoque valida a origem do lançamento antes de oferecer estorno, preservando o acesso à abertura dos lotes importados.
+
+Typecheck, lint, build e 29 testes Vitest passaram. A rodada completa aprovou quatro jornadas reais e seis simuladas e a rodada final reexecutou as jornadas operacionais afetadas. Os 253 testes Java do checkpoint do backend permanecem como evidência anterior. [Testes, resultados contábeis e limites](../frontend/README.md)
+
+O desenvolvedor confirmou que a diretriz acadêmica dispensa o modelo específico de DRE. RA06 permanece na matriz como não aplicável por alteração da diretriz. A estrutura atual, a consulta e a exportação PDF seguem obrigatórias. A versão monocromática negativa em creme já consta do M.I.V. A atualização do PDF institucional foi retirada do incremento 15. O manual de utilização continua obrigatório. [Matriz acadêmica](validacao-backend.md#matriz-acadêmica) · [Identidade visual](identidade-visual.md)
+
+O próximo incremento é o **13D**, com revisão integrada, IHC, acessibilidade e responsividade. A revisão externa aprovou a estrutura e a identidade visual nas 22 capturas operacionais. Os refinamentos priorizados estão no guia. [Prioridades do 13D](guia-frontend.md#revisão-do-13c-e-prioridades-do-13d)
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
 O Plano A foi atribuído ao colaborador. Sem desenvolvimento verificável, o desenvolvedor confirmou o **Plano B** em React + TypeScript, com Codex como ferramenta principal e Antigravity fora do fluxo atual. O desenvolvimento usa proxy de mesma origem. A integração do build com o JAR em origem HTTPS fica para a preparação da implantação. [Sequência e critérios do incremento 13](integracao-web.md#plano-do-incremento-13)
 
-O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da identidade visual. O PNG principal corresponde à imagem raster da página 3. Tokens e componentes adicionais são propostas técnicas. As variantes transparentes positiva e negativa de aplicação em superfícies escuras estão aprovadas para a interface. O incremento 15 atualizará o PDF para distingui-las do estudo monocromático negativo da página 8. Matriz vetorial e favicon continuam pendentes. [Manual oficial](Manual_Identidade_Visual_LEX.pdf) · [Identidade visual para web](identidade-visual.md).
+### Hospedagem definida para o teste acadêmico
+
+O desenvolvedor aprovou a hospedagem no próprio computador durante o dia do teste. A Oracle Cloud apresentou impedimento de cadastro para pessoa física e a Northflank exigiu cartão para provisionar recursos gratuitos. A topologia definida usa Windows, Java 21 nativo, PostgreSQL 18 local, React compilado no JAR Spring Boot e mesma origem HTTPS. A aplicação deverá escutar em `127.0.0.1:18080`. O Tailscale Funnel será a entrada pública, com ngrok como contingência. Docker e Caddy foram dispensados. O incremento 14 deverá criar `lex_prod`, manter o PostgreSQL fora da exposição pública e validar backup independente e restauração.
+
+O desenvolvedor informou a instalação e autenticação do Tailscale 1.104.7, a validação do PATH permanente e o nome DNS `lex`. O endereço previsto é `https://lex.tailb867df.ts.net/`. A publicação preliminar de texto por HTTPS funcionou também em celular via 4G. O teste foi encerrado com `No serve config` em `tailscale funnel status` e `tailscale serve status`. O LEX ainda aguarda implantação.
+
+O equipamento medido tem Intel Core i7-7500U a 2,70 GHz, dois núcleos físicos, quatro processadores lógicos, 8 GB de RAM instalada, 1,21 GB disponível no momento da medição e 49,63 GB livres no SSD. O serviço `postgresql-x64-18` estava ativo com início automático e o Java instalado era 21.0.10 LTS. A medição Wi-Fi registrou 95 Mbps de download e 67,92 Mbps de upload. Para Ethernet, foram informados aproximadamente 300 Mbps e 250 Mbps.
+
+Parâmetros preliminares para validação no 14 incluem heap inicial de 128 MB e máximo de 1.024 MB, pool JDBC de uma a cinco conexões, uma instância e as quatro operações criptográficas simultâneas existentes. A capacidade para a meta de 30 alunos simultâneos ainda precisa de teste. Autenticação, autorização, CSRF, auditoria e precisão contábil seguem como requisitos.
 
 ## 6. Backlog e riscos
 
@@ -416,9 +432,8 @@ O manual PDF acadêmico 1.0, de outubro de 2026, é a referência normativa da i
 - Concluir a interface web, a implantação e o manual e executar a validação ponta a ponta.
 - A correção após estorno da abertura deve permanecer possível por meio de lançamentos contábeis apropriados e rastreáveis.
 - A continuidade patrimonial deve distinguir a abertura manual de migração da abertura automatizada de exercícios subsequentes, evitando duplicidade entre o transporte e os lançamentos de abertura.
-- P0: entregar link e manual. O enunciado confirma Diário, Razão, Balance (Balancete no planejamento), BP, DRE e os módulos de estoque, ativos e depreciação. Ver [requisitos-academicos.md](requisitos-academicos.md) para orientações de aula, PDFs e a ressalva do modelo de DRE.
+- P0: entregar link e manual de utilização. O enunciado confirma Diário, Razão, Balance (Balancete no planejamento), BP, DRE e os módulos de estoque, ativos e depreciação. [Requisitos acadêmicos originais](requisitos-academicos.md)
 - A validação integral deve conferir os seis downloads PDF obrigatórios e os dois modos do Livro Razão.
-- O projeto adotará um modelo próprio de DRE, conforme a decisão já registrada. A implementação pode avançar enquanto permanece a ressalva acadêmica sobre a disponibilidade do modelo do professor e eventuais diferenças de formato. [Requisitos acadêmicos](requisitos-academicos.md).
 - P1: integrar o frontend às rotas autenticadas e à consulta de auditoria e ampliar a cobertura de isolamento nos próximos fluxos. Avaliar proteção adicional contra destino errado antes do contexto Spring.
 - P1: um contador legado defasado pode colidir com número já utilizado. A restrição de unicidade rejeita a confirmação e a transação reverte a alocação. A reconciliação de dados legados permanece pendente caso a divergência seja encontrada.
 - P1 segurança: fallbacks antigos de credenciais foram removidos, mas valores anteriores podem persistir no histórico Git. Classificar e rotacionar se reais; remoção do arquivo atual não elimina exposição histórica. Não reescrever histórico sem aprovação.

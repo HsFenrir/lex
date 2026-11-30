@@ -5,9 +5,10 @@ import { Button, Dialog, Logo } from '../components/ui'
 import { useSession } from '../features/auth/session'
 import { ContextPicker } from '../features/companies/Calendar'
 
-const future = [
-  ['Estoque', Package], ['Patrimônio', Archive], ['Depreciação', TrendingDown],
-  ['Fechamento', CalendarCheck], ['Auditoria', ClipboardList],
+const operations = [
+  ['/estoque', 'Estoque', Package], ['/patrimonio', 'Patrimônio', Archive],
+  ['/depreciacao', 'Depreciação', TrendingDown], ['/fechamento', 'Fechamento', CalendarCheck],
+  ['/auditoria', 'Auditoria', ClipboardList],
 ] as const
 
 function SidebarNavigation({ onNavigate }: { onNavigate?: () => void }) {
@@ -21,12 +22,9 @@ function SidebarNavigation({ onNavigate }: { onNavigate?: () => void }) {
           <li><NavLink to="/lancamentos" onClick={onNavigate}><ClipboardList aria-hidden />Lançamentos</NavLink></li>
           <li><NavLink to="/relatorios" onClick={onNavigate}><ChartColumn aria-hidden />Relatórios</NavLink></li>
         </ul>
-        <details className="future" open>
-          <summary>Próximos módulos</summary>
-          <ul className="nav-list">
-            {future.map(([label, Icon]) => <li key={label}><span><Icon aria-hidden />{label}</span></li>)}
-          </ul>
-        </details>
+        <ul className="nav-list account-nav">
+          {operations.map(([to, label, Icon]) => <li key={to}><NavLink to={to} onClick={onNavigate}><Icon aria-hidden />{label}</NavLink></li>)}
+        </ul>
         <ul className="nav-list account-nav">
           <li><NavLink to="/conta" onClick={onNavigate}><UserRound aria-hidden />Minha conta</NavLink></li>
         </ul>

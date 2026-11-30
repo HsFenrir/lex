@@ -18,7 +18,7 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | [Validação do backend](docs/validacao-backend.md) | Parecer técnico, evidências e matriz acadêmica RA01–RA29 |
 | [Integração web](docs/integracao-web.md) | Contratos HTTP, downloads PDF e arquitetura de integração |
 | [Guia frontend](docs/guia-frontend.md) | Arquitetura, Design System e critérios de integração da interface |
-| [Frontend local](frontend/README.md) | Instalação, proxy, testes e build dos incrementos 13A e 13B |
+| [Frontend local](frontend/README.md) | Instalação, proxy, testes e build dos incrementos 13A–13C |
 | [Identidade visual](docs/identidade-visual.md) | Diretrizes da marca aprovada e implementação de interface |
 | [Manual de identidade visual (PDF)](docs/Manual_Identidade_Visual_LEX.pdf) | Referência oficial da marca, versão acadêmica 1.0 |
 | [AGENTS.md](AGENTS.md) | Orientações para desenvolvimento assistido por agentes |
@@ -37,13 +37,15 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | Auditoria | Histórico empresarial e pessoal com trilha de escrituração manual, abertura, estornos e catálogo complementada no 12A |
 | API HTTP | 64 endpoints, sendo seis de autenticação, 52 contábeis e seis de exportação PDF |
 | PDFs | Histórico integral dos lançamentos, Diário, Razão integral, Balancete, Balanço Patrimonial e DRE. O Razão aceita emissão individual pela mesma rota |
-| Interface, implantação e manual | 13A publicado e 13B tecnicamente validado na branch do Plano B. 13C, implantação pública e manual pendentes |
+| Interface, implantação e manual | 13A e 13B publicados na branch do Plano B. 13C tecnicamente validado. Revisão 13D, implantação e manual de utilização pendentes |
 
 O checkpoint publicado do backend é `94175c2cd8699450f67e037410c014900d2d9511`, com a correção de auditoria do 12A. A validação de 29/11/2026 cobre essa correção. Às 02:53:07 (UTC−03:00), a suíte terminou em 06:11 min com `BUILD SUCCESS` e **253 testes aprovados**, com zero falhas, erros ou ignorados. Foram compiladas **112 fontes principais Java e 22 fontes de teste**, com **21 classes de teste executadas**, em PostgreSQL 18.4 com schema V15. [Evidências e parecer](docs/validacao-backend.md)
 
 O backend está apto para integração e preparação da implantação. O **13A** foi publicado na branch `feat/frontend-contingencia` no commit `b010005c56f0b51a63a8b8c8b2bf6f711f82533f`. Ele integra autenticação, gestão empresarial e calendário e estabelece o Design System em React + TypeScript.
 
-A revisão técnica do **13B**, em 29/11/2026, confirmou **40 endpoints integrados**, typecheck, lint e build aprovados, **26 testes Vitest** e **seis Playwright**, dois com API real. A interface oferece plano de contas, abertura, escrituração manual e estornos, Diário, Razão, Balancete, BP, DRE e seis endpoints PDF. Os valores monetários e números contábeis longos mantêm precisão exata. O próximo incremento é o **13C**. Implantação, manual e demonstração permanecem pendentes. [Execução e evidências](frontend/README.md)
+O **13B** foi publicado em `ab1768ff8bf0268a99e98da02deee81c6d2f85fc` com 40 contratos integrados. O **13C** está apto para commit e amplia a interface para **62 contratos**, com estoque, patrimônio, depreciação, conciliação, fechamento e auditoria. As listagens de exercício e competência já fornecem os campos usados pela interface. Typecheck, lint e build passaram, assim como 29 testes Vitest. A rodada completa do Playwright aprovou quatro jornadas reais e seis simuladas, com revalidação dirigida aos módulos operacionais na revisão final. O próximo incremento é o **13D**. [Execução e evidências](frontend/README.md)
+
+A diretriz acadêmica dispensa o modelo específico de DRE. A estrutura atual, a consulta e a exportação em PDF seguem no escopo. A hospedagem local por HTTPS com Tailscale Funnel foi definida para o teste acadêmico. O teste preliminar com conteúdo textual foi aprovado e encerrado. A implantação do LEX, o manual de utilização e a demonstração continuam pendentes. [Decisão de hospedagem e próximos passos](docs/andamento.md)
 
 
 ## Tecnologias e arquitetura
@@ -109,7 +111,7 @@ O frontend fica em `frontend/`. O build gera `frontend/dist/`, com HTML, recurso
 
 ## Identidade visual
 
-A marca LEX remete ao latim *lex* (lei). A identidade aprovada combina azul-marinho `#1C2842`, creme `#FAF4EA` e dourado `#B58A4A`, com Inter como fonte funcional preferencial e DM Serif Display ou Libre Baskerville para destaques editoriais. A imagem acima é a arte raster aprovada, extraída sem redesenho do manual; a matriz vetorial final permanece pendente. As variantes transparentes da interface foram aprovadas pelo desenvolvedor e serão incorporadas ao manual oficial no incremento 15. Consulte o [manual original](docs/Manual_Identidade_Visual_LEX.pdf) e as [diretrizes de implementação](docs/identidade-visual.md).
+A marca LEX remete ao latim *lex* (lei). A identidade aprovada combina azul-marinho `#1C2842`, creme `#FAF4EA` e dourado `#B58A4A`, com Inter como fonte funcional preferencial e DM Serif Display ou Libre Baskerville para destaques editoriais. A matriz vetorial final permanece pendente. A web usa derivados transparentes da arte principal e da versão monocromática negativa em creme prevista no manual. O PNG original segue nos PDFs contábeis. [Manual original](docs/Manual_Identidade_Visual_LEX.pdf) · [Diretrizes de implementação](docs/identidade-visual.md)
 
 ## Ambiente local
 

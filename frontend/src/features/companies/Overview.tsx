@@ -42,6 +42,10 @@ export function Overview() {
             <ActionLink to="/lancamentos/novo">Novo lançamento</ActionLink>}
           <ActionLink secondary to="/plano-contas">Plano de contas</ActionLink>
           {year && <ActionLink secondary to="/relatorios">Consultar relatórios</ActionLink>}
+          {company.ativa && <><ActionLink secondary to="/estoque">Gerenciar estoque</ActionLink>
+            <ActionLink secondary to="/patrimonio">Consultar patrimônio</ActionLink></>}
+          {company.ativa && year && <ActionLink secondary to="/fechamento">Conciliação e fechamento</ActionLink>}
+          <ActionLink secondary to="/auditoria">Auditoria empresarial</ActionLink>
         </div>
       </section>
       <CalendarActions />

@@ -1,6 +1,6 @@
-# LEX frontend · Incrementos 13A e 13B
+# LEX frontend · Incrementos 13A, 13B e 13C
 
-Interface local do Plano B na branch `feat/frontend-contingencia`. A aplicação consome 40 endpoints da API Spring em `/api/v1` e usa a mesma origem para os cookies de sessão.
+Interface local do Plano B na branch `feat/frontend-contingencia`. A aplicação consome 62 endpoints da API Spring em `/api/v1` e usa a mesma origem para os cookies de sessão.
 
 ## Ambiente e instalação
 
@@ -17,10 +17,10 @@ Abra a URL local apresentada pelo Vite. `LEX_API_TARGET` é uma variável do pro
 
 ### Backend local isolado
 
-Use Java 21 e um banco PostgreSQL exclusivo para o frontend, com papel próprio. Para a suíte real, use `lex_frontend_13b` em um cluster de teste na porta 55473 e o backend na porta 18073. Execute os comandos abaixo a partir da raiz do repositório depois de provisionar esse banco. A variável `DB_PASSWORD` deve ser preenchida na sessão pelo seu mecanismo local de segredos.
+Use Java 21 e um banco PostgreSQL exclusivo para o frontend, com papel próprio. Para a suíte real, use `lex_frontend_13c` em um cluster de teste na porta 55473 e o backend na porta 18073. Execute os comandos abaixo a partir da raiz do repositório depois de provisionar esse banco. A variável `DB_PASSWORD` deve ser preenchida na sessão pelo seu mecanismo local de segredos.
 
 ```powershell
-$env:DB_URL = 'jdbc:postgresql://127.0.0.1:55473/lex_frontend_13b'
+$env:DB_URL = 'jdbc:postgresql://127.0.0.1:55473/lex_frontend_13c'
 $env:DB_USERNAME = 'lex_13a'
 if (-not $env:DB_PASSWORD) { throw 'Configure DB_PASSWORD para a base isolada.' }
 .\mvnw.cmd -DskipTests package
@@ -80,9 +80,9 @@ A seleção além da primeira página e as condições do calendário legado for
 
 ### Resultado da revisão do 13B em 29/11/2026
 
-Typecheck, lint, build, 26 testes Vitest e seis Playwright aprovados, com dois cenários reais e quatro simulados. O cenário real usa PostgreSQL 18.4 isolado, schema V15. As asserções verificam os totais no Diário e Balancete, saldo de Caixa no Razão, ativo e PL no BP e resultado líquido na DRE. A verificação de RA06 depende do modelo acadêmico do professor, que permanece indisponível.
+O 13B foi publicado em `ab1768ff8bf0268a99e98da02deee81c6d2f85fc`. Typecheck, lint, build, 26 testes Vitest e seis Playwright passaram, com dois cenários reais e quatro simulados. O cenário real usou PostgreSQL 18.4 isolado, schema V15. As asserções verificaram Diário, Balancete, Razão, BP e DRE. A diretriz posterior dispensa o modelo específico do professor, e RA06 tornou-se não aplicável. A estrutura da DRE, sua consulta e a exportação PDF permanecem obrigatórias. [Matriz acadêmica](../docs/validacao-backend.md#matriz-acadêmica)
 
-As variantes transparentes foram aprovadas pelo desenvolvedor. A revisão verificou a aplicação do positivo nas superfícies claras e do negativo nas superfícies azuis. O incremento 15 atualizará o manual oficial e distinguirá a nova aplicação do estudo monocromático negativo. [Identidade visual](../docs/identidade-visual.md)
+As variantes transparentes foram aprovadas pelo desenvolvedor. A revisão verificou a aplicação do positivo nas superfícies claras e do negativo monocromático em creme nas superfícies azuis. O negativo adapta a versão já prevista no M.I.V. para fundo transparente. A atualização do PDF institucional foi cancelada. O manual de utilização segue pendente. [Identidade visual](../docs/identidade-visual.md)
 
 ### Contratos do 13B
 
@@ -98,8 +98,50 @@ Com prefixo `/api/v1`, `E` é `/empresas/{empresaId}`, `X` é `E/exercicios/{exe
 
 São 23 contratos novos. A validação com o Edge usou duas jornadas reais, incluindo a regressão do 13A. O cenário do 13B conferiu cinco relatórios e sete downloads, contando as duas modalidades do Razão. Os cálculos oficiais de relatórios e a composição dos PDFs permanecem no backend. A UI calcula somente o resumo exato das partidas, para revisão. Em produção, o fallback SPA deve servir também as rotas do 13B, incluindo os detalhes por UUID. [Contratos completos](../docs/integracao-web.md)
 
-## Distribuição e próximos módulos
+## 13C — Operações, fechamento e auditoria
 
-O Vite emite `dist/index.html`, `dist/assets/` com nomes versionados por hash e `dist/licencas/`. Para incorporar ao JAR, servir os estáticos na mesma origem HTTPS da API. O roteamento usa URLs SPA e requer fallback de navegação para `index.html` nas rotas conhecidas, inclusive em acesso direto e recarregamento. O fallback deve excluir a API e os recursos estáticos. A integração de produção exige autorização explícita das páginas e dos assets previstos na configuração vigente de negação padrão do Spring Security.
+| Rotas | Fluxo |
+| --- | --- |
+| `/estoque`, `/estoque/produtos/:id`, `/estoque/inicial` | Catálogo, atividade, ficha, compra, venda, lotes de abertura e estornos. |
+| `/patrimonio`, `/patrimonio/ativos/:id`, `/patrimonio/aquisicao`, `/patrimonio/inicial` | Lista, ficha, aquisição, disponibilidade, abertura e estorno especializado. |
+| `/depreciacao` | Processamento por competência e acesso às fichas para apropriação individual e estorno. |
+| `/fechamento` | Conciliação por data-base, encerramento mensal, anual e acesso explícito ao sucessor. |
+| `/auditoria`, `/auditoria/pessoal` | Filtros, paginação e projeções de eventos empresariais e pessoais. |
 
-O 13B integra plano de contas, abertura, escrituração, demonstrações e PDFs. O 13C poderá reutilizar contexto, consultas por empresa, campos decimais, referências exatas e downloads autenticados em estoque, patrimônio, depreciação, fechamento e auditoria. Os componentes de navegação, contexto, erros e decimais podem ser reutilizados nessas etapas. Cadastro inicial e complementação de calendário legado usam seus comandos próprios quando aplicáveis. O cadastro empresarial normal já provisiona o plano e o calendário. A revisão acadêmica de usabilidade e a conformidade integral de acessibilidade dependem de avaliação subsequente.
+### Contratos do 13C
+
+Com prefixo `/api/v1`, `E` é `/empresas/{empresaId}`, `S` é `E/estoque`, `P` é `E/patrimonio` e `X` é `E/exercicios/{exercicioId}`.
+
+| Método | Caminhos novos |
+| --- | --- |
+| GET | `S/produtos`, `S/produtos/{produtoId}` |
+| PATCH | `S/produtos/{produtoId}` |
+| POST | `S/produtos`, `S/compras`, `S/vendas`, `S/saldos-iniciais`, `S/movimentos/{movimentoId}/estornos` |
+| GET | `P/ativos`, `P/ativos/{ativoId}` |
+| POST | `P/ativos`, `P/ativos/{ativoId}/disponibilidade`, `P/saldos-iniciais`, `P/ativos/{ativoId}/estornos`, `P/ativos/{ativoId}/apropriacoes`, `P/depreciacao/processamentos`, `P/depreciacao/apropriacoes/{apropriacaoId}/estornos` |
+| GET | `X/conciliacao`, `E/auditoria`, `/auditoria/pessoal` |
+| POST | `X/periodos/{periodoId}/encerramento`, `X/encerramento` |
+
+O 13C preserva os 40 contratos dos incrementos anteriores e acrescenta 22, totalizando 62 dos 64 disponíveis. As listagens retornam identificadores, datas, estado e vínculo com o exercício anterior, quando aplicável. A interface usa esses dados no contexto contábil, nas verificações e na navegação de continuidade. As duas consultas individuais são complementares.
+
+### Precisão, recuperação e limites da consulta
+
+- Quantidades e custos unitários de estoque preservam até seis e oito casas, respectivamente. A apresentação usa strings decimais e as referências contábeis continuam exatas. PEPS, CMV, depreciação, conciliação e transferências de encerramento vêm do servidor.
+- A ficha de estoque recebe produto, saldo, movimentos e reversões. O endpoint não expõe o saldo de cada lote ou as alocações do PEPS.
+- A abertura operacional usa uma abertura contábil confirmada. As importações complementam os controles auxiliares e referenciam a abertura. A ficha consulta o lançamento vinculado ao último movimento efetivo para oferecer estorno apenas quando sua origem e estado o permitem. Dezembro é encerrado na operação anual.
+- Mutações são enviadas uma vez por confirmação, com os dados e o contexto originais. Se a resposta se perde, o bloqueio permanece na visita à rota e no contexto selecionado, inclusive ao alternar compra e venda. A tela oferece atualização das consultas e preserva o estado incerto mesmo que a primeira leitura ainda mostre o saldo antigo. O bloqueio fica em memória e se perde ao sair da rota, mudar o contexto contábil ou recarregar. Antes de repetir o comando, consulte a ficha, os lançamentos ou a auditoria. Idempotência distribuída exigiria garantias adicionais.
+- A trilha de auditoria usa a projeção autorizada pela API. Operações anteriores à criação do evento correspondente podem não constar do histórico.
+- Os cenários `operations.live.spec.ts` e `operations.mock.spec.ts` cobrem as jornadas novas. As capturas da API real ficam no grupo `13c`. Os casos simulados verificam escrita incerta, recuperação de consultas e paginação de auditoria.
+
+O 13C está apto para commit. Typecheck, lint, build e 29 testes Vitest passaram. A rodada completa do Playwright aprovou quatro jornadas reais e seis simuladas. Na árvore final, as duas jornadas reais e as duas simuladas dos módulos operacionais foram reexecutadas e aprovadas. As reais usaram apenas `lex_frontend_13c` em PostgreSQL 18.4 com schema V15. As capturas operacionais da rodada final ficaram em `.validation/evidencias/13c-parecer-final/13c/`. Os 253 testes Java e o resultado de zero vulnerabilidades do npm audit são evidências anteriores.
+
+- Estoque: vendas de R$ 360,00 com CMV de R$ 140,00, lucro bruto de R$ 220,00 por diferença e saldo de três unidades por R$ 60,00. O estorno restaurou 15 unidades e R$ 200,00.
+- Patrimônio: aquisição de R$ 1.200,00, residual de R$ 120,00 e vida útil de 12 meses. A primeira apropriação foi de R$ 90,00, com líquido de R$ 1.110,00. O estorno zerou a depreciação acumulada, e o processamento de novembro reaplicou R$ 90,00.
+- Integração: Diário e Balancete totalizaram R$ 5.170,00 em cada lado, o Razão mostrou R$ 60,00 em Mercadorias e o BP retornou ativo e PL de R$ 2.130,00, com diferença zero. O lucro de novembro foi R$ 130,00. Após encerrar novembro e apropriar R$ 90,00 em dezembro, o encerramento de 2025 transferiu R$ 40,00 e criou 2026, acessado por ação explícita.
+- Importações: cinco unidades por R$ 50,00 e um terreno de R$ 500,00 foram vinculados ao UUID da mesma abertura. A listagem contábil mostrou somente a abertura. O estorno de aquisição foi verificado em um segundo terreno.
+
+## Distribuição e próxima etapa
+
+O Vite emite `dist/index.html`, `dist/assets/` com nomes versionados por hash e `dist/licencas/`. A hospedagem definida para o teste acadêmico usa o JAR no Windows, PostgreSQL local e Tailscale Funnel na mesma origem HTTPS. A integração de produção segue pendente. O roteamento usa URLs SPA e requer fallback de navegação para `index.html` nas rotas conhecidas, inclusive em acesso direto e recarregamento. O fallback deve excluir a API e os recursos estáticos. A integração de produção exige autorização explícita das páginas e dos assets previstos na configuração vigente de negação padrão do Spring Security. [Topologia e validações pendentes](../docs/andamento.md#hospedagem-definida-para-o-teste-acadêmico)
+
+O 13D concentra a revisão integrada e o refinamento visual, com atenção à densidade das fichas e tabelas em telas compactas. Cadastro inicial e complementação de calendário legado usam seus comandos próprios quando aplicáveis. O cadastro empresarial normal já provisiona o plano e o calendário. A revisão acadêmica de usabilidade e a conformidade integral de acessibilidade dependem de avaliação subsequente.

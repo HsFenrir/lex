@@ -4,7 +4,7 @@
 
 Construir uma interface educacional que exponha os fluxos reais do LEX, reutilizando as regras e os cálculos do backend. Consulte o [README](../README.md), [integração web](integracao-web.md), [identidade visual](identidade-visual.md) e [andamento](andamento.md).
 
-O plano original previa duas iniciativas de interface. Sem desenvolvimento verificável do Plano A, o desenvolvedor ativou o Plano B. O backend do checkpoint `94175c2cd8699450f67e037410c014900d2d9511` oferece 64 endpoints HTTP. O 13A publicado em `b010005` integra 17 endpoints de autenticação, empresas e calendário. O 13B validado adiciona 23 contratos de plano, abertura, escrituração, relatórios e PDFs, totalizando 40.
+O plano original previa duas iniciativas de interface. Sem desenvolvimento verificável do Plano A, o desenvolvedor ativou o Plano B. O backend do checkpoint `94175c2cd8699450f67e037410c014900d2d9511` oferece 64 endpoints HTTP. O 13A publicado em `b010005` integra 17 endpoints de autenticação, empresas e calendário. O 13B publicado em `ab1768f` adiciona 23 contratos de plano, abertura, escrituração, relatórios e PDFs. O 13C adiciona 22 contratos operacionais e de auditoria, totalizando 62. [Inventário e evidências](../frontend/README.md)
 
 | Plano | Responsável | Branch |
 |---|---|---|
@@ -17,7 +17,7 @@ A `main` conserva o checkpoint estável do backend durante o trabalho na branch 
 
 ## Identidade visual obrigatória
 
-Seguir o [manual aprovado, versão acadêmica 1.0](Manual_Identidade_Visual_LEX.pdf) e sua [tradução técnica para a interface](identidade-visual.md). Azul-marinho na navegação, creme como fundo principal, dourado como acento, Inter na interface. A revisão do 13B usa as variantes transparentes derivadas do manual. A positiva segue a assinatura principal para superfícies claras. A variante negativa transparente, aprovada pelo desenvolvedor para sidebar e painel mobile, usa o creme da página 8 com o acabamento de bordas derivado do original. O incremento 15 documentará essa aplicação e a distinguirá do estudo monocromático negativo. A largura visível da assinatura respeita o mínimo digital de 180 px. [Origem e regras de aplicação](identidade-visual.md#variantes-transparentes-de-interface) A matriz vetorial e o favicon simplificado ainda precisam de preparação e validação. Os tokens funcionais adicionais são propostas, não alterações da marca.
+Seguir a identidade aprovada, com azul-marinho na navegação, creme como fundo principal, dourado como acento e Inter na interface. A variante positiva transparente segue a assinatura principal para superfícies claras. Na sidebar e no painel mobile, a versão monocromática negativa em creme prevista na página 8 usa fundo transparente e suavização de bordas. A largura visível da assinatura respeita o mínimo digital de 180 px. A matriz vetorial e o favicon simplificado ainda precisam de preparação e validação. [Manual aprovado, versão acadêmica 1.0](Manual_Identidade_Visual_LEX.pdf) · [Origem e regras de aplicação](identidade-visual.md#variantes-transparentes-de-interface)
 
 ## Divisão de responsabilidades proposta
 
@@ -93,4 +93,12 @@ A revisão de 29/11/2026 aprovou typecheck, lint, build, 26 testes Vitest e seis
 
 ## Decisões ainda abertas
 
-Hospedagem, endereço público, integração de estáticos com o JAR, preparação de usuários de demonstração e avaliação acadêmica integral continuam pendentes. O próximo incremento é o 13C, com estoque, patrimônio, depreciação, fechamento e auditoria. O tratamento exato de números `Long` e os utilitários decimais do 13B podem ser reutilizados.
+## Revisão do 13C e prioridades do 13D
+
+O 13C validou estoque, patrimônio, depreciação, conciliação, fechamento e auditoria. A revisão externa das 22 capturas aprovou a estrutura geral e a identidade visual. Os testes dirigidos verificaram reflow, navegação mobile por teclado e acessibilidade automatizada nas telas selecionadas. A avaliação integral de acessibilidade permanece pendente.
+
+- Prioridade alta no 13D: organizar formulários da ficha de estoque, resumir diagnósticos de conciliação e melhorar o uso das tabelas no mobile.
+- Prioridade média: tornar os filtros de auditoria mais compreensíveis, destacar valor comercial e CMV e reforçar a hierarquia dos valores patrimoniais.
+- Melhoria opcional: indicadores contábeis oficiais na visão geral.
+
+A hospedagem local em mesma origem HTTPS foi definida para o teste acadêmico. A incorporação dos estáticos ao JAR, a implantação efetiva, o preparo da demonstração e a avaliação acadêmica integral permanecem pendentes. [Decisão de hospedagem](andamento.md)

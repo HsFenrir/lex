@@ -38,15 +38,17 @@ export function useDraftGuard(dirty: boolean, pending = false) {
   return () => { released.current = true }
 }
 
-export function AccountPicker({ accounts, optional = false, error }: { accounts: Account[]; optional?: boolean; error?: string }) {
+export function AccountPicker({ accounts, optional = false, error, name = 'contaId', label = 'Conta contábil' }: {
+  accounts: Account[]; optional?: boolean; error?: string; name?: string; label?: string
+}) {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState('')
   const match = search.trim().toLocaleLowerCase('pt-BR')
   const choices = accounts.filter(account => account.id === selected || accountLabel(account).toLocaleLowerCase('pt-BR').includes(match))
   const picked = accounts.some(account => account.id === selected) ? selected : ''
   return <div className="account-picker">
-    <Input label="Buscar conta por código ou nome" type="search" value={search} onChange={event => setSearch(event.target.value)} />
-    <Select label="Conta contábil" name="contaId" required={!optional} value={picked} onChange={event => setSelected(event.target.value)}>
+    <Input label={label === 'Conta contábil' ? 'Buscar conta por código ou nome' : 'Buscar ' + label.toLocaleLowerCase('pt-BR')} type="search" value={search} onChange={event => setSearch(event.target.value)} />
+    <Select label={label} name={name} required={!optional} value={picked} onChange={event => setSelected(event.target.value)}>
       <option value="">{optional ? 'Todas as contas analíticas (Razão integral)' : 'Selecione uma conta'}</option>
       {choices.map(account => <option value={account.id} key={account.id}>{accountLabel(account)}{account.ativa ? '' : ' (inativa)'}</option>)}
     </Select>
