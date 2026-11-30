@@ -18,6 +18,7 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | [Validação do backend](docs/validacao-backend.md) | Parecer técnico, evidências e matriz acadêmica RA01–RA29 |
 | [Integração web](docs/integracao-web.md) | Contratos HTTP, downloads PDF e arquitetura de integração |
 | [Guia frontend](docs/guia-frontend.md) | Arquitetura, Design System e critérios de integração da interface |
+| [Homologação](docs/homologacao.md) | Ambiente local independente e roteiro de testes manuais |
 | [Frontend local](frontend/README.md) | Instalação, proxy, testes e build dos incrementos 13A–13D |
 | [Empacotamento e produção](docs/producao.md) | JAR único, configuração externa e hospedagem |
 | [Identidade visual](docs/identidade-visual.md) | Diretrizes da marca aprovada e implementação de interface |
@@ -38,15 +39,15 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | Auditoria | Histórico empresarial e pessoal com trilha de escrituração manual, abertura, estornos e catálogo complementada no 12A |
 | API HTTP | 64 endpoints, sendo seis de autenticação, 52 contábeis e seis de exportação PDF |
 | PDFs | Histórico integral dos lançamentos, Diário, Razão integral, Balancete, Balanço Patrimonial e DRE. O Razão aceita emissão individual pela mesma rota |
-| Interface, implantação e manual | Frontend integrado à main pelo PR #1 em `789f1fe`. JAR único validado no 14A. Implantação, link público e manual de utilização pendentes |
+| Interface, implantação e manual | Frontend integrado à main pelo PR #1 em `789f1fe`. JAR único validado no 14A. Acesso HTTPS básico à produção verificado em janela temporária. Manual acadêmico pendente |
 
-O **14A está apto para commit**. A suíte oficial aprovou **259 testes Java**, com zero falhas, erros ou ignorados, em PostgreSQL 18.4, base `lex_test` e schema V15. Passaram também **29 testes Vitest** e **quatro jornadas reais Playwright** contra o JAR. As seis jornadas simuladas foram reaproveitadas do 13D. A próxima etapa é o **14B**, que trata do provisionamento e da implantação. [Evidências e parecer](docs/validacao-backend.md)
+O **14A foi publicado em `9e66a18`**. A suíte oficial aprovou **259 testes Java**, com zero falhas, erros ou ignorados, em PostgreSQL 18.4, base `lex_test` e schema V15. Passaram também **29 testes Vitest** e **quatro jornadas reais Playwright** contra o JAR. As seis jornadas simuladas foram reaproveitadas do 13D. O **14B** também prepara a homologação local para o colaborador. [Evidências e parecer](docs/validacao-backend.md)
 
 O **13A** foi publicado na branch `feat/frontend-contingencia` no commit `b010005c56f0b51a63a8b8c8b2bf6f711f82533f`. Ele integra autenticação, gestão empresarial e calendário e estabelece o Design System em React + TypeScript.
 
 O **13C**, publicado em `2fb9f2e5ef1ce64abcc77f7694ed2bce3888c86b`, completou a integração dos módulos e levou o total a **62 contratos**. As listagens de exercício e competência já fornecem os campos usados pela interface. O **13D** validou os fluxos integrados e refinou estoque, conciliação, patrimônio, auditoria e tabelas. Passaram typecheck, lint, build, 29 testes Vitest e dez jornadas Playwright, quatro reais e seis simuladas. A avaliação de acessibilidade foi dirigida a telas e comportamentos representativos. [Execução, cobertura e evidências](frontend/README.md)
 
-A diretriz acadêmica dispensa o modelo específico de DRE. A estrutura atual, a consulta e a exportação em PDF seguem no escopo. A hospedagem local por HTTPS com Tailscale Funnel foi definida para o teste acadêmico. O teste preliminar com conteúdo textual foi aprovado e encerrado. A implantação do LEX, o manual de utilização e a demonstração continuam pendentes. [Decisão de hospedagem e próximos passos](docs/andamento.md)
+A diretriz acadêmica dispensa o modelo específico de DRE. A estrutura atual, a consulta e a exportação em PDF seguem no escopo. O acesso HTTPS básico ao LEX foi confirmado por celular em 4G durante publicação temporária. A sessão autenticada por HTTPS, o backup efetivo, o manual e a demonstração seguem pendentes. [Decisão de hospedagem e próximos passos](docs/andamento.md)
 
 
 ## Tecnologias e arquitetura
@@ -61,7 +62,7 @@ As regras de negócio ficam nos serviços e no domínio contábil. A API valida 
 
 ```mermaid
 flowchart TD
-    A[Interface web em integração] --> B[API Spring MVC]
+    A[Interface React integrada] --> B[API Spring MVC]
     S[Spring Security] --> B
     B --> C[Serviços de aplicação e DTOs]
     C --> D[Domínio contábil]
@@ -84,7 +85,14 @@ lex/
 ├── docs/
 ├── frontend/
 ├── scripts/
+│   ├── backup-prod.ps1
+│   ├── homolog-postgres.ps1
 │   ├── package-prod.ps1
+│   ├── probe-funnel.mjs
+│   ├── prod-postgres.ps1
+│   ├── setup-homolog.ps1
+│   ├── start-homolog.ps1
+│   ├── start-prod.ps1
 │   └── test.ps1
 └── src/
     ├── main/
@@ -154,6 +162,40 @@ Executar em uma sessão PowerShell dedicada. O script solicita a senha de `lex_t
 
 Para executar o frontend em desenvolvimento, use Node 24, `npm ci` e `npm run dev` com o backend no perfil `local`. [Instalação e validação do frontend](frontend/README.md)
 
+## Homologação local no Windows
+
+Cada colaborador roda uma instância no próprio computador. A homologação usa o JAR unificado, o perfil `prod` e cookies Secure. Seu cluster SCRAM escuta em `127.0.0.1:55482`, com banco `lex_homolog` e papel `lex_homolog_app`. A produção usa cluster, banco, portas e credenciais próprios. Utilize exclusivamente dados fictícios.
+
+1. Instale Git e abra PowerShell no Windows. Para compilar, use JDK 21, Node 24, npm e Maven Wrapper. Para executar, use Java 21, binários PostgreSQL 18 e um navegador. Ferramentas PostgreSQL ficam no PATH ou no diretório padrão do instalador.
+
+   ```powershell
+   git clone https://github.com/HsFenrir/lex.git
+   Set-Location lex
+   .\scripts\package-prod.ps1
+   ```
+
+   O JAR fica em `target/lex-0.0.1-SNAPSHOT.jar`. Use `-Offline` quando o cache Maven já estiver disponível. O npm depende do cache e da configuração de registry. Se já tiver o JAR validado no mesmo caminho, confira o hash e prossiga.
+
+2. Com as portas 18082 e 55482 livres, execute uma vez:
+
+   ```powershell
+   .\scripts\setup-homolog.ps1
+   ```
+
+   O script cria o cluster sob `%LOCALAPPDATA%\LEX\postgres-homolog`, com ACL restrita. Defina a senha de `lex_homolog_admin`, informe-a novamente quando o `psql` solicitá-la e defina uma senha diferente para `lex_homolog_app`. Os prompts protegem a digitação. Os scripts usam PostgreSQL nativo e processos locais.
+
+3. Em PowerShell dedicado, sem variáveis predefinindo o destino do LEX, inicie o aplicativo:
+
+   ```powershell
+   .\scripts\start-homolog.ps1
+   ```
+
+   Digite a senha de `lex_homolog_app`. O script verifica banco, sessão e porta, inicia o JAR em primeiro plano e limpa as variáveis temporárias ao sair. Aguarde o Flyway chegar à V15 e o servidor iniciar. Abra **`http://127.0.0.1:18082`** no Edge. Crie uma conta do LEX com dados fictícios. A senha do PostgreSQL é exclusiva dos scripts.
+
+4. Pressione Ctrl+C no terminal do JAR ao terminar. O banco preserva os dados entre sessões. Se o cluster estiver parado, execute `.\scripts\setup-homolog.ps1 -Start` e depois `.\scripts\start-homolog.ps1`. Para parar somente o cluster de homologação após a JVM, use o procedimento do roteiro.
+
+5. Se houver porta ocupada, confira o PID do listener e encerre apenas sua instância pelo terminal. Se o diretório já existir, preserve-o e use `-Start` somente para um cluster provisionado. Para erro de autenticação, confira o papel solicitado no prompt. Para login do navegador, use o endereço de loopback exato e verifique o cookie Secure. Para registrar defeitos, informe checkpoint ou SHA-256, versão do navegador, fluxo, resultado esperado e resultado observado. Remova senhas, tokens e dados pessoais do relato. [Roteiro, recuperação e diagnóstico](docs/homologacao.md)
+
 ## Compilar e executar em produção
 
 1. **Prepare as ferramentas.** Para compilar no Windows, use PowerShell, JDK 21, Node 24 compatível com `frontend/package.json`, npm e o Maven Wrapper do repositório. Para executar o JAR, use Java 21 e PostgreSQL 18 local.
@@ -163,35 +205,69 @@ Para executar o frontend em desenvolvimento, use Node 24, `npm ci` e `npm run de
    .\scripts\package-prod.ps1 -Offline
    ```
 
-   O resultado fica em `target/lex-0.0.1-SNAPSHOT.jar`. O `clean` da suíte oficial removeu o JAR validado pelo 14A. Gere o artefato novamente antes da implantação.
+   O resultado fica em `target/lex-0.0.1-SNAPSHOT.jar`. Confira o tamanho e o SHA-256 retornados pelo empacotamento e compare com o hash exibido na inicialização.
 
-3. **Aguarde o provisionamento da base de produção.** O 14B provisionará a base local `lex_prod` e seu usuário dedicado. `lex_dev` é exclusiva de desenvolvimento e `lex_test` é exclusiva da suíte oficial. O perfil `prod` aplica as migrations Flyway e valida o schema.
+3. **Provisione manualmente o cluster de produção**, após autorização. Use uma pasta nova com ACL restrita no perfil do Windows. O exemplo pressupõe PostgreSQL 18 instalado em `Program Files`. O cluster usa a porta 55480 somente em loopback e mantém o serviço da porta 5432 separado. Execute em PowerShell dedicado e pare se algum comando nativo retornar erro.
+
+   ```powershell
+   $lexPg = Join-Path $env:ProgramFiles 'PostgreSQL\18\bin'
+   $lexCluster = Join-Path $env:LOCALAPPDATA 'LEX\postgres-prod'
+   if ((Test-Path -LiteralPath $lexCluster) -or
+       (Get-NetTCPConnection -State Listen | Where-Object LocalPort -EQ 55480)) {
+       throw 'Inspecione o cluster ou o listener existente antes de continuar.'
+   }
+   & "$lexPg/initdb.exe" -D $lexCluster -U lex_prod_admin -A scram-sha-256 -W -E UTF8
+   if ($LASTEXITCODE) { throw 'initdb falhou' }
+   & "$lexPg/pg_ctl.exe" -D $lexCluster -l "$lexCluster/server.log" -o '-h 127.0.0.1 -p 55480 -c cluster_name=lex_prod_14b' -w start
+   if ($LASTEXITCODE) { throw 'pg_ctl falhou' }
+   & "$lexPg/psql.exe" -X -W -h 127.0.0.1 -p 55480 -U lex_prod_admin -d postgres -v ON_ERROR_STOP=1
+   ```
+
+   No `psql`, confira o diretório criado, a identidade do cluster, o bind e a ausência da base e do papel.
+
+   ```sql
+   SELECT current_database(), current_user, inet_server_addr(), inet_server_port(),
+          current_setting('cluster_name'), current_setting('data_directory'),
+          current_setting('listen_addresses');
+   SELECT datname FROM pg_database WHERE datname IN ('lex_prod', 'lex_dev', 'lex_test');
+   SELECT rolname FROM pg_roles WHERE rolname = 'lex_prod_app';
+   ```
+
+   Prossiga somente se a sessão for `postgres` como `lex_prod_admin` em `127.0.0.1:55480`, com cluster `lex_prod_14b`, diretório esperado, escuta `127.0.0.1` e as duas últimas consultas vazias. Se a base ou o papel existir, inspecione antes de continuar. Ainda no `psql`, execute:
+
+   ```sql
+   CREATE ROLE lex_prod_app LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+   \password lex_prod_app
+   CREATE DATABASE lex_prod OWNER lex_prod_app;
+   REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC;
+   REVOKE ALL ON DATABASE lex_prod FROM PUBLIC;
+   \q
+   ```
+
+   Use senhas distintas nos prompts protegidos. `lex_prod_app` é proprietário de `lex_prod` para executar Flyway e atender o LEX. `lex_dev` e `lex_test` continuam nos ambientes existentes e fora do procedimento.
+
+   Para reabrir o cluster já provisionado, execute apenas o comando `pg_ctl ... start` acima, com o diretório e os parâmetros conferidos. As etapas de criação são executadas uma vez.
 
    | Variável externa | Valor ou finalidade |
    | --- | --- |
-   | `DB_URL` | Obrigatória. `jdbc:postgresql://127.0.0.1:5432/lex_prod` após o provisionamento |
+   | `DB_URL` | Obrigatória. O script define `jdbc:postgresql://127.0.0.1:55480/lex_prod` |
    | `DB_USERNAME` | Obrigatória. Usuário dedicado de produção |
    | `DB_PASSWORD` | Obrigatória. Senha fornecida temporariamente ao processo |
    | `DB_POOL_MAX` | Opcional. Máximo de cinco conexões por padrão |
    | `DB_POOL_MIN` | Opcional. Mínimo de uma conexão ociosa por padrão |
 
-4. **Inicie em uma sessão PowerShell dedicada**, a partir da raiz, após o provisionamento. O prompt da senha usa entrada protegida e mantém o valor literal fora do histórico. A variável de senha é removida ao sair do bloco.
+4. **Inicie em PowerShell dedicado.** O script confirma a identidade e os privilégios do PostgreSQL, confere a porta 18080, solicita a senha com entrada protegida e limpa as variáveis que define ao sair.
 
    ```powershell
-   $env:DB_URL = 'jdbc:postgresql://127.0.0.1:5432/lex_prod'
-   $env:DB_USERNAME = Read-Host 'Usuario dedicado de producao'
-   $senhaLex = Read-Host 'Senha do PostgreSQL' -AsSecureString
-   try {
-       $env:DB_PASSWORD = [pscredential]::new($env:DB_USERNAME, $senhaLex).GetNetworkCredential().Password
-       java -Xms128m -Xmx1024m -jar .\target\lex-0.0.1-SNAPSHOT.jar --spring.profiles.active=prod
-   } finally {
-       Remove-Item Env:DB_PASSWORD -ErrorAction SilentlyContinue
-       $senhaLex.Dispose()
-   }
+   .\scripts\start-prod.ps1
    ```
 
-5. **Acesse `http://127.0.0.1:18080`** no computador que executa o JAR. Para encerrar, pressione **Ctrl+C** no terminal da aplicação. O 14A validou o perfil em HTTP local com banco descartável e porta alternativa.
-6. **Disponibilize via HTTPS após a validação do 14B.** O endereço pretendido é `https://lex.tailb867df.ts.net/`. A aplicação ainda aguarda publicação. Durante a apresentação, o acesso dependerá da execução local do LEX e do Tailscale Funnel ativo.
+   A JVM roda em primeiro plano com `-Xms128m -Xmx1024m` e perfil `prod`. O script usa a configuração embarcada no JAR. Heap e pool são valores iniciais sujeitos à avaliação do 14C.
+
+5. **Valide em `http://127.0.0.1:18080`.** Confirme o listener exclusivo em loopback, Flyway V15, validação Hibernate, HTML, assets e uma rota direta. O desenvolvedor confirmou a inicialização e as respostas básicas da base final durante a janela de validação do 14B.
+6. **Publique temporariamente após validação local e autorização.** Confira `tailscale serve status` e `tailscale funnel status` antes de abrir o túnel. Com a configuração livre e o hostname esperado, execute `tailscale funnel 18080` em outro terminal e confira `tailscale funnel status`. O endereço pretendido é `https://lex.tailb867df.ts.net/`. Use instância descartável para jornadas que gravam dados. O modo `--bg` persiste até desativação e, se usado no dia da apresentação, requer acompanhamento explícito. A disponibilidade depende do processo Java, do PostgreSQL local e do Funnel.
+7. **Encerre a publicação e a aplicação.** Pressione Ctrl+C no terminal do Funnel em primeiro plano e confira `tailscale funnel status`. Para o modo em segundo plano, se o status confirmar que a única configuração da porta HTTPS 443 é a publicação do LEX, execute `tailscale funnel --https=443 18080 off` e confira novamente. Encerre o Java com Ctrl+C no terminal da aplicação e confirme que a porta 18080 foi liberada. Para parar somente o cluster dedicado, após o backup autorizado, use `pg_ctl -D <diretorio-do-cluster> -m fast -w stop`.
+8. **Faça backups quando autorizado.** Prepare uma pasta existente com ACL restrita fora do repositório e execute `./scripts/backup-prod.ps1 -Diretorio <pasta-restrita>`. Guarde uma cópia independente criptografada. A retenção inicial proposta é de sete dias. Valide a recuperação em outra base. Backup e restauração reais ainda aguardam execução.
 
 [Referência operacional complementar](docs/producao.md)
 
@@ -216,4 +292,4 @@ O frontend pode usar fixtures fictícias explicitamente marcadas enquanto integr
 
 ## Entrega acadêmica
 
-A entrega deverá incluir link funcional, manual de utilização e demonstração dos fluxos obrigatórios. O manual permanece pendente. A hospedagem prevista é no computador da apresentação, com entrada HTTPS pelo Tailscale Funnel. O endereço pretendido é `https://lex.tailb867df.ts.net/`. O LEX aguarda publicação e a disponibilidade será limitada ao período em que a aplicação e o túnel estiverem ativos. A licença de distribuição do projeto permanece por definir.
+A entrega deverá incluir link funcional, manual de utilização e demonstração dos fluxos obrigatórios. O manual permanece pendente. A hospedagem prevista é no computador da apresentação, com entrada HTTPS pelo Tailscale Funnel. `https://lex.tailb867df.ts.net/` foi validado para acesso básico em uma publicação temporária. A disponibilidade depende de nova publicação autorizada e dos processos locais ativos. A licença de distribuição do projeto permanece por definir.

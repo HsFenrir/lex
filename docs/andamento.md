@@ -433,6 +433,12 @@ Parâmetros preliminares para validação no 14 incluem heap inicial de 128 MB e
 
 O PR #1 integrou o 13D à `main` em `789f1fe`. O 14A está apto para commit. O desenvolvedor aprovou 259 testes Java com `scripts/test.ps1`. O empacotamento foi validado com 29 testes Vitest, quatro jornadas reais contra o JAR e as seis jornadas simuladas reaproveitadas do 13D. A publicação segue pendente. A próxima etapa é o 14B, com provisionamento de `lex_prod`, backup e restauração, origem HTTPS e verificação do proxy. O 14C contempla capacidade e rate limiting na hospedagem. [Procedimento e evidências](producao.md)
 
+### Preparação operacional do 14B
+
+Sobre o checkpoint publicado do 14A em `9e66a18`, o 14B preparou scripts de inicialização, backup e diagnóstico do Funnel. O desenvolvedor provisionou `lex_prod` em cluster separado em `127.0.0.1:55480`, aplicou V15 e confirmou acesso HTTPS básico em publicação temporária, inclusive por celular em 4G. A verificação que abriu a preparação da homologação encontrou a publicação encerrada. Permanecem pendentes os fluxos autenticados por HTTPS, a análise dos cabeçalhos do Funnel, o backup efetivo e a validação de capacidade do 14C. [Evidências operacionais](producao.md#operação-do-14b)
+
+A homologação usa PostgreSQL em `127.0.0.1:55482` e o JAR em `127.0.0.1:18082`, com dados persistentes por colaborador. A oportunidade de disponibilização depende da validação dessa instalação e da publicação dos scripts pelo desenvolvedor. [Roteiro de homologação](homologacao.md)
+
 ## 6. Backlog e riscos
 
 - Regularizar calendários históricos com lacunas e saldos iniciais legados fora das condições atuais de importação. [Decisões e cronograma](decisoes-e-cronograma.md).
