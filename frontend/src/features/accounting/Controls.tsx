@@ -48,11 +48,10 @@ export function AccountPicker({ accounts, optional = false, error, name = 'conta
   const picked = accounts.some(account => account.id === selected) ? selected : ''
   return <div className="account-picker">
     <Input label={label === 'Conta contábil' ? 'Buscar conta por código ou nome' : 'Buscar ' + label.toLocaleLowerCase('pt-BR')} type="search" value={search} onChange={event => setSearch(event.target.value)} />
-    <Select label={label} name={name} required={!optional} value={picked} onChange={event => setSelected(event.target.value)}>
+    <Select label={label} name={name} required={!optional} value={picked} error={error} onChange={event => setSelected(event.target.value)}>
       <option value="">{optional ? 'Todas as contas analíticas (Razão integral)' : 'Selecione uma conta'}</option>
       {choices.map(account => <option value={account.id} key={account.id}>{accountLabel(account)}{account.ativa ? '' : ' (inativa)'}</option>)}
     </Select>
-    {error && <p className="field-error" role="alert">{error}</p>}
     {choices.length === 0 && <p className="hint" role="status">Nenhuma conta disponível para esta busca.</p>}
   </div>
 }

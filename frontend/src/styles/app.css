@@ -152,7 +152,9 @@ body:has(.navigation-drawer[open]) { overflow: hidden; }
 .timeline dd { font-size: 1.125rem; font-variant-numeric: tabular-nums; }
 .timeline .status { margin-block: 6px; }
 .timeline p { font-size: .875rem; color: var(--text-secondary); }
+.table-block, .table-frame { min-width: 0; }
 .table-frame { overflow: auto; }
+.table-hint { margin-block-end: var(--space-2); }
 table { width: 100%; min-width: 610px; border-collapse: collapse; font-size: .875rem; }
 th, td { padding: 13px 16px; text-align: start; border-bottom: 1px solid var(--border); }
 thead { background: var(--surface-soft); }
@@ -167,6 +169,9 @@ dialog {
 dialog > * + * { margin-top: var(--space-3); }
 dialog::backdrop { background: #1018279c; }
 @media (width <= 850px) {
+  table { min-width: 0; }
+  th, td { padding: 10px 12px; }
+  .table-frame td .button, .table-frame th .button { min-width: max-content; }
   .shell { display: block; }
   .mobile-bar { display: flex; align-items: center; justify-content: space-between; padding: 8px 16px; background: var(--lex-primary); color: var(--surface); }
   .mobile-bar .button:hover { background: #344463; }

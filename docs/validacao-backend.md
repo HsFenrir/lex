@@ -1,6 +1,6 @@
 # LEX — Validação técnica do backend
 
-**APTO PARA INTEGRAÇÃO E PREPARAÇÃO DA IMPLANTAÇÃO.** Parecer de 29/11/2026. O incremento 12 identificou perda de trilha em operações de escrita. O 12A resolveu o impedimento de RA09 e RA21 para as operações cobertas a partir da correção. O 13C validou os módulos operacionais da interface. A revisão 13D, a demonstração, a implantação, o link público e o manual de utilização continuam pendentes. [Evidências da interface](../frontend/README.md)
+**APTO PARA INTEGRAÇÃO E PREPARAÇÃO DA IMPLANTAÇÃO.** Parecer do backend de 29/11/2026. O incremento 12 identificou perda de trilha em operações de escrita. O 12A resolveu o impedimento de RA09 e RA21 para as operações cobertas a partir da correção. O 13D validou o frontend integrado. Demonstração, implantação, link público e manual de utilização continuam pendentes. [Evidências da interface](../frontend/README.md#13d--validação-final)
 
 ## Base e evidências da regressão
 
@@ -22,13 +22,13 @@ Caminhos relativos a `/api/v1`. `E` é `/empresas/{empresaId}`, `X` é `E/exerci
 
 | ID e requisito | Serviço e contrato | Evidência e garantia | Situação |
 |---|---|---|---|
-| RA01 Livro Diário | `LivroDiarioService`, GET `X/relatorios/diario` | `LivroDiarioServiceTest` e MVC. Ordem, corte, escrituração efetiva e estornos em suas datas. | **A**. Interface a integrar. |
-| RA02 Livro Razão | `LivroRazaoService`, GET `X/relatorios/razao` | `LivroRazaoServiceTest` concilia emissão integral, por conta e Balancete. | **A**. Interface a integrar. |
-| RA03 Balance / Balancete | `BalanceteService`, GET `X/relatorios/balancete` | `BalanceteServiceTest` cruza abertura, Diário e Razão sem duplicar hierarquia. | **A**. Interface a integrar. |
-| RA04 Balanço Patrimonial | `BalancoPatrimonialService`, GET `X/relatorios/bp` | `DemonstracoesContabeisServiceTest` cobre abertura, redutoras e corte por data-base. | **A**. Interface a integrar. |
+| RA01 Livro Diário | `LivroDiarioService`, GET `X/relatorios/diario` | `LivroDiarioServiceTest` e MVC. Ordem, corte, escrituração efetiva e estornos em suas datas. | **A**. Jornada real no frontend. |
+| RA02 Livro Razão | `LivroRazaoService`, GET `X/relatorios/razao` | `LivroRazaoServiceTest` concilia emissão integral, por conta e Balancete. | **A**. Jornada real no frontend. |
+| RA03 Balance / Balancete | `BalanceteService`, GET `X/relatorios/balancete` | `BalanceteServiceTest` cruza abertura, Diário e Razão sem duplicar hierarquia. | **A**. Jornada real no frontend. |
+| RA04 Balanço Patrimonial | `BalancoPatrimonialService`, GET `X/relatorios/bp` | `DemonstracoesContabeisServiceTest` cobre abertura, redutoras e corte por data-base. | **A**. Jornada real no frontend. |
 | RA05 DRE | `DreService`, GET `X/relatorios/dre` | Testes de demonstrações cobrem classificação, sinais, subtotais, abertura e corte. | **A** para a estrutura implementada. |
 | RA06 Modelo acadêmico de DRE | `DreService`, DRE em JSON e PDF | O desenvolvedor confirmou que a nova diretriz dispensa o modelo específico do professor. O identificador preserva a rastreabilidade do requisito original. A estrutura vertical atual, a consulta e a exportação em PDF seguem no escopo. | **N/A** pela alteração da diretriz. |
-| RA07 Saldos iniciais, inclusive via balancete | `LancamentoContabilService`, POST `X/saldos-iniciais` | `AberturaContabilServiceTest` e MVC verificam equilíbrio, saldos por conta, importações vinculadas e auditoria. | **B**. Entrada a partir do balancete na interface. |
+| RA07 Saldos iniciais, inclusive via balancete | `LancamentoContabilService`, POST `X/saldos-iniciais` | `AberturaContabilServiceTest` e MVC verificam equilíbrio, saldos por conta, importações vinculadas e auditoria. | **A**. A jornada real testou a digitação dos saldos por conta, que permite transcrevê-los de um balancete anterior. |
 | RA08 Registro ou referência individual | `LancamentoConsultaService`, GET `L` e `E/lancamentos` | MVC verifica UUID, `Location`, número de confirmação e vínculo do estorno. | **A**. Preservar inteiros longos na interface. |
 | RA09 Histórico de modificações | Serviços de escrita e `AuditoriaConsultaService`, GET `E/auditoria` | MVC verifica exclusões recuperáveis, abertura, estornos, catálogo, privacidade, isolamento e rollback. | **A** após 12A. Operações antigas sem evento não são recuperáveis. |
 | RA10 Controle de estoque | `EstoqueService`, GET/POST `S/produtos`, GET/PATCH `S/produtos/{produtoId}` | `EstoqueServiceTest` e MVC cobrem ficha, lotes, saldo, atividade e auditoria de catálogo. | **A**. Listagens operacionais sem paginação. |
@@ -38,8 +38,8 @@ Caminhos relativos a `/api/v1`. `E` é `/empresas/{empresaId}`, `X` é `E/exerci
 | RA14 Contabilização patrimonial | `AtivoPatrimonialService`, aquisição, abertura operacional e estorno em `P` | Testes patrimoniais conciliam os valores da operação com contas e demonstrações. | **A**. |
 | RA15 Controle de depreciação | `DepreciacaoService`, apropriação individual, processamento e estorno em `P` | Testes patrimoniais e MVC cobrem depreciação linear mensal, competência, reversão e fechamento. | **A**. |
 | RA16 Valor, vida útil e residual | `AtivoPatrimonialService`, aquisição, importação e ficha em `P` | Testes patrimoniais verificam base depreciável, residual e vida útil. | **A**. |
-| RA17 Sistema acessível | Interface do Plano B | Critérios de identidade, IHC e acessibilidade definidos. Testes da API comprovam contratos. | **D**. Verificar a interface e WCAG 2.2 AA. |
-| RA18 Login | `AutenticacaoController` e `SegurancaWeb`, `/auth/*` | `AutenticacaoWebTest` cobre CSRF, sessão, revogação, usuário inativo e logout. | **A** no backend. Validar navegação autenticada. |
+| RA17 Sistema acessível | Interface do Plano B | Avaliação dirigida com axe, navegação por teclado, reflow e inspeção visual em telas representativas. | **C**. Avaliação integral em relação a WCAG 2.2 AA e com tecnologias assistivas pendente. |
+| RA18 Login | `AutenticacaoController` e `SegurancaWeb`, `/auth/*` | `AutenticacaoWebTest` cobre CSRF, sessão, revogação, usuário inativo e logout. | **A**. Jornada real verificou cadastro, sessão, senha e logout. |
 | RA19 Persistência empresarial | `EmpresaService`, GET/POST `/empresas`, GET/PATCH `E` | Testes de gerenciamento cobrem persistência, isolamento, provisionamento e rollback. | **A**. Verificar persistência do ambiente público. |
 | RA20 Persistência dos valores | PostgreSQL e serviços de escrituração e consulta | Testes de repositório e serviço verificam leitura, FKs, `NUMERIC`, integridade e tipos decimais. | **A**. Ambiente público pendente. |
 | RA21 Histórico do usuário | `AuditoriaConsultaService`, GET `/auditoria/pessoal` | Gerenciamento e MVC verificam filtro por responsável, titularidade e permanência do histórico após exclusão. | **A** após 12A. Mesma limitação histórica de RA09. |
@@ -51,6 +51,8 @@ Caminhos relativos a `/api/v1`. `E` é `/empresas/{empresaId}`, `X` é `E/exerci
 | RA27 PDF da DRE | `DreService`, GET `X/relatorios/dre/pdf` | MVC verifica resultado líquido, sinal e centavos em valor elevado. | **A**. A exportação permanece obrigatória. |
 | RA28 Link público | Hospedagem e origem HTTPS | JAR executável empacotado. Disponibilidade externa ainda precisa de validação. | **D**. |
 | RA29 Manual de utilização | Documentação de entrega | Guias técnicos e manual da identidade disponíveis. Manual de utilização pendente. | **D**. |
+
+O 13D cruzou a matriz com as rotas do frontend e as jornadas reais e simuladas. As evidências integradas abrangem os relatórios e seus PDFs, abertura e escrituração, cadastro e contexto empresarial, estoque com PEPS, patrimônio, depreciação, conciliação, fechamento, continuidade e auditoria. RA06 é não aplicável, RA17 tem avaliação dirigida, e RA28 e RA29 dependem da entrega. [Cobertura do frontend](../frontend/README.md#13d--validação-final)
 
 ## Suficiência da auditoria
 
@@ -84,6 +86,6 @@ O ambiente público deve usar banco persistente segregado, configuração extern
 
 ## Próxima etapa
 
-**Incremento 13D — Validação integrada, IHC, acessibilidade e responsividade.** A preparação da implantação seguirá no incremento 14, com hospedagem local em mesma origem HTTPS e prova de capacidade no equipamento da apresentação. [Plano e contratos](integracao-web.md#plano-do-incremento-13) · [Hospedagem definida](andamento.md#hospedagem-definida-para-o-teste-acadêmico)
+**Incremento 14 — Preparação da implantação.** A hospedagem será local, em mesma origem HTTPS, com prova de capacidade no equipamento da apresentação. A suíte Java integral deverá ser reexecutada após as alterações de empacotamento ou configuração. [Plano e contratos](integracao-web.md#plano-do-incremento-13) · [Hospedagem definida](andamento.md#hospedagem-definida-para-o-teste-acadêmico)
 
 A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026. Conformidade integral de acessibilidade, capacidade, implantação, link, manual e demonstração requerem evidência própria.

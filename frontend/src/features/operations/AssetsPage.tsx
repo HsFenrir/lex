@@ -155,15 +155,17 @@ function AssetContent({ item }: { item: Asset }) {
   return <>
     <PageHeader title={item.descricao} parent={parent} description={item.codigo + ' · ' + (item.origem === 'AQUISICAO' ? 'Aquisição' : 'Importação') + ' · ' + assetStatus[item.situacao]} />
     <section className="card ledger-section"><h2>Ficha patrimonial</h2>
+      <dl className="facts ledger-figures operation-figures">
+        <div><dt>Custo de aquisição</dt><dd><MoneyValue value={item.custoAquisicao} /></dd></div>
+        <div><dt>Depreciação acumulada</dt><dd><MoneyValue value={item.depreciacaoAcumulada} /></dd></div>
+        <div><dt>Valor contábil líquido</dt><dd><MoneyValue value={item.valorContabilLiquido} /></dd></div>
+      </dl>
       <dl className="facts">
         <div><dt>Aquisição</dt><dd><DateValue value={item.dataAquisicao} /></dd></div>
         <div><dt>Disponibilidade</dt><dd>{item.dataDisponibilidade ? <DateValue value={item.dataDisponibilidade} /> : 'Aguardando registro'}</dd></div>
-        <div><dt>Custo de aquisição</dt><dd><MoneyValue value={item.custoAquisicao} /></dd></div>
         <div><dt>Valor residual</dt><dd><MoneyValue value={item.valorResidual} /></dd></div>
         <div><dt>Base depreciável</dt><dd><MoneyValue value={item.baseDepreciavel} /></dd></div>
         <div><dt>Base depreciável remanescente</dt><dd><MoneyValue value={item.baseDepreciavelRemanescente} /></dd></div>
-        <div><dt>Depreciação acumulada</dt><dd><MoneyValue value={item.depreciacaoAcumulada} /></dd></div>
-        <div><dt>Valor contábil líquido</dt><dd><MoneyValue value={item.valorContabilLiquido} /></dd></div>
         <div><dt>Depreciação anterior à importação</dt><dd><MoneyValue value={item.depreciacaoAcumuladaImportada} /></dd></div>
         <div><dt>Depreciação no LEX</dt><dd><MoneyValue value={item.depreciacaoApropriadaLex} /></dd></div>
         <div><dt>Vida útil</dt><dd>{item.depreciavel ? `${item.vidaUtilMeses} meses · ${item.vidaUtilRemanescenteMeses} restantes` : 'Bem não depreciável'}</dd></div>

@@ -52,13 +52,18 @@ test('escrituração, estorno, relatórios e PDFs com dados reais', async ({ pag
   await page.getByRole('link', { name: 'Cadastrar empresa' }).click()
   await page.getByLabel('Razão social').fill('Comércio Didático 13B Ltda.')
   await page.locator('input[type=month]').fill('2025-09')
+  const created = page.waitForResponse(response =>
+    new URL(response.url()).pathname === '/api/v1/empresas' && response.request().method() === 'POST')
   await page.getByRole('button', { name: 'Cadastrar empresa' }).click()
+  expect((await created).status()).toBe(201)
+  await expect(page.getByText(/^Empresa cadastrada\./)).toBeVisible()
   await expect(page.getByLabel('Competência')).toBeEnabled()
   await capture(page, 'visao-geral')
   await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Plano de contas' }).click()
   await page.getByLabel('Buscar por código ou descrição').fill('Caixa Geral')
   await expect(page.getByRole('row', { name: /Caixa Geral/ })).toBeVisible()
   await capture(page, 'plano-de-contas')
+  await accessibility(page)
   await page.getByRole('navigation', { name: 'Navegação principal' }).getByRole('link', { name: 'Lançamentos', exact: true }).click()
   await page.getByRole('link', { name: 'Saldos iniciais' }).click()
   await line(page, '1.1.01.001', 'DEBITO', '1.000,00', 'Adicionar saldo')
@@ -141,6 +146,7 @@ test('escrituração, estorno, relatórios e PDFs com dados reais', async ({ pag
       await expect(page.getByRole('row', { name: /^Resultado líquido/ })).toContainText('250,50')
     }
     await capture(page, kind)
+    if (kind === 'balancete' || kind === 'dre') await accessibility(page)
     if (kind === 'diario') {
       for (const [width, height] of [[1280, 720], [768, 1024]] as const) {
         await page.setViewportSize({ width, height })

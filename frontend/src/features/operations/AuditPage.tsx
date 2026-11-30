@@ -10,7 +10,17 @@ import { QueryContent } from './shared'
 import type { AuditDetails, AuditPage as AuditResult } from './types'
 
 const actions: Record<string, string> = {
+  CADASTRAR_USUARIO: 'Cadastro de usuário',
+  LOGIN_SUCESSO: 'Entrada na conta',
+  LOGOUT: 'Saída da conta',
+  ALTERAR_SENHA: 'Alteração de senha',
+  ARQUIVAR_EMPRESA: 'Arquivamento de empresa',
+  REATIVAR_EMPRESA: 'Reativação de empresa',
+  CRIAR_EXERCICIO: 'Criação de exercício',
+  CRIAR_RASCUNHO_MANUAL: 'Criação de rascunho manual',
+  CRIAR_RASCUNHO_ESTORNO: 'Criação de rascunho de estorno',
   CANCELAR_RASCUNHO_MANUAL: 'Cancelamento de rascunho manual',
+  CANCELAR_RASCUNHO_ESTORNO: 'Cancelamento de rascunho de estorno',
   REGISTRAR_SALDOS_INICIAIS: 'Registro de saldos iniciais',
   ENCERRAR_PERIODO: 'Encerramento de competência',
   ENCERRAR_EXERCICIO: 'Encerramento de exercício',
@@ -26,6 +36,20 @@ const actions: Record<string, string> = {
   ESTORNAR: 'Estorno operacional',
   REMOVER_PARTIDA: 'Remoção de partida',
   INCLUIR_PARTIDA: 'Inclusão de partida',
+}
+
+const entities: Record<string, string> = {
+  USUARIO: 'Usuário',
+  EMPRESA: 'Empresa',
+  PLANO_CONTAS: 'Plano de contas',
+  EXERCICIO_CONTABIL: 'Exercício contábil',
+  PERIODO_CONTABIL: 'Competência',
+  LANCAMENTO_CONTABIL: 'Lançamento contábil',
+  PARTIDA_CONTABIL: 'Partida contábil',
+  produto_estoque: 'Produto de estoque',
+  movimento_estoque: 'Movimento de estoque',
+  ativo_patrimonial: 'Bem patrimonial',
+  apropriacao_depreciacao: 'Apropriação de depreciação',
 }
 
 export function AuditPage({ personal = false }: { personal?: boolean }) {
@@ -72,9 +96,12 @@ function AuditList({ personal }: { personal: boolean }) {
       <div className="account-two"><Input label="Início (horário local)" name="inicio" type="datetime-local" />
         <Input label="Fim (horário local)" name="fim" type="datetime-local" /></div>
       <div className="account-two">
-        <Input label="Código da ação" name="acao" list="audit-actions" />
+        <Input label="Código da ação" name="acao" list="audit-actions" maxLength={40}
+          hint="Use uma sugestão ou informe o código exato da operação." />
         <datalist id="audit-actions">{Object.entries(actions).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</datalist>
-        <Input label="Código da entidade" name="entidade" />
+        <Input label="Código da entidade" name="entidade" list="audit-entities" maxLength={80}
+          hint="Use uma sugestão ou informe o código exato do tipo de registro." />
+        <datalist id="audit-entities">{Object.entries(entities).map(([code, label]) => <option key={code} value={code}>{label}</option>)}</datalist>
       </div>
       <Input label="Referência da entidade (UUID)" name="entidadeId"
         pattern="[a-fA-F0-9]{8}(?:-[a-fA-F0-9]{4}){3}-[a-fA-F0-9]{12}" />
@@ -87,7 +114,9 @@ function AuditList({ personal }: { personal: boolean }) {
           <td><time dateTime={event.ocorridoEm}>{dateTime.format(new Date(event.ocorridoEm))}</time></td>
           <td>{event.usuarioId === user?.usuarioId ? user.nome : event.usuarioId}</td>
           <th scope="row">{actions[event.acao] ?? event.acao}{actions[event.acao] && <small>{event.acao}</small>}</th>
-          <td>{event.entidade}<small className="audit-reference">{event.entidadeId}</small>
+          <td>{entities[event.entidade] ?? event.entidade}
+            {entities[event.entidade] && <small>{event.entidade}</small>}
+            <small className="audit-reference">{event.entidadeId}</small>
             {(event.anteriores || event.novos) && <details><summary>Ver detalhes</summary>
               {event.anteriores && <AuditFields label="Antes" detail={event.anteriores} />}
               {event.novos && <AuditFields label="Depois" detail={event.novos} />}

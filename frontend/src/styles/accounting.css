@@ -33,6 +33,13 @@ th .ledger-history, td.ledger-history { min-width: 160px; }
 #conteudo > * { min-width: 0; }
 .operation-stack { display: grid; gap: var(--space-5); }
 .operation-stack > * { min-width: 0; }
+.operation-figures > div {
+  padding: var(--space-3);
+  border-radius: var(--radius);
+  background: var(--surface-soft);
+}
+.operation-figures dd { font-size: 1.125rem; }
+.operation-figures .money { white-space: normal; }
 .operation-reference { display: inline-flex; align-items: center; min-height: 24px; }
 .operation-check { display: flex; align-items: center; min-height: 44px; gap: var(--space-2); }
 .operation-check input { width: 20px; height: 20px; }

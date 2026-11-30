@@ -1,7 +1,7 @@
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { Link, useParams } from 'react-router'
 import { useQuery } from '@tanstack/react-query'
-import { ActionLink, Alert, Button, DataTable, EmptyState, Input, PageHeader, Select } from '../../components/ui'
+import { ActionLink, Alert, Button, DataTable, EmptyState, ErrorState, Input, PageHeader, Select } from '../../components/ui'
 import { readField } from '../../hooks/use-command'
 import { formatDecimal } from '../../lib/decimal'
 import { ContextRequired, DateValue } from '../accounting/Controls'
@@ -55,17 +55,25 @@ function Catalog({ company }: { company: string }) {
 
 function ProductSheet({ company, id }: { company: string; id: string }) {
   const query = useOperationalRead<StockSheet>(company, productUrl(id))
-  return <QueryContent query={query}>{sheet => <ProductContent company={company} sheet={sheet} />}</QueryContent>
+  if (!query.data) return <QueryContent query={query}>{() => null}</QueryContent>
+  return <>
+    {query.isRefetchError && <ErrorState error={query.error} retry={() => void query.refetch()} />}
+    <ProductContent company={company} sheet={query.data} current={query.isSuccess && !query.isFetching} />
+  </>
 }
 
-function ProductContent({ company, sheet }: { company: string; sheet: StockSheet }) {
+type StockAction = { kind: 'compras' | 'vendas' } | { kind: 'atividade'; activate: boolean } | { kind: 'estorno'; movement: StockMovement }
+
+function ProductContent({ company, sheet, current }: { company: string; sheet: StockSheet; current: boolean }) {
   const { produto, saldo, movimentos, reversoes } = sheet
-  const [action, setAction] = useState<'compras' | 'vendas'>()
-  const [reverse, setReverse] = useState<string>()
+  const [action, setAction] = useState<StockAction>()
+  const operation = useRef<HTMLDivElement>(null)
+  const opener = useRef<HTMLButtonElement>(null)
+  const balance = useRef<HTMLHeadingElement>(null)
   const { base, http, key, refresh } = useOperationalApi(company)
   const { calendar, open, period } = useOperationalContext()
   const plan = usePlan(company)
-  const selected = movimentos.find(item => item.id === reverse)
+  const selected = action?.kind === 'estorno' ? action.movement : undefined
   const reversed = new Map(reversoes.map(item => [item.operacaoOriginalId, item]))
   // A ficha vem na ordem do histórico. O servidor verifica a sequência efetiva no comando.
   const latest = movimentos.filter(item => !reversed.has(item.id) && item.lancamentoId)
@@ -75,59 +83,87 @@ function ProductContent({ company, sheet }: { company: string; sheet: StockSheet
     queryKey: [...key, 'entry', latestEntryId], enabled: open && !!latestEntryId,
     queryFn: ({ signal }) => http.request<EntryDetail>(base + '/lancamentos/' + latestEntryId, { signal }),
   })
+  useLayoutEffect(() => {
+    if (action) operation.current?.focus()
+  }, [action])
+  function show(next: StockAction, button: HTMLButtonElement) {
+    opener.current = button
+    setAction(next)
+  }
+  function close() {
+    setAction(undefined)
+    if (opener.current?.isConnected) opener.current.focus()
+    else balance.current?.focus()
+  }
   return <>
     <PageHeader title={produto.descricao} parent={parent} description={produto.codigo + ' · ' + produto.unidade + ' · ' + (produto.ativo ? 'Ativo' : 'Inativo')} />
-    <section className="card ledger-section"><h2>Saldo consultado</h2>
-      <dl className="facts"><div><dt>Quantidade</dt><dd>{formatDecimal(saldo.quantidade)} {produto.unidade}</dd></div>
+    <section className="card ledger-section"><h2 ref={balance} tabIndex={-1}>Saldo consultado</h2>
+      <dl className="facts ledger-figures operation-figures"><div><dt>Quantidade</dt><dd>{formatDecimal(saldo.quantidade)} {produto.unidade}</dd></div>
         <div><dt>Valor contábil</dt><dd><MoneyValue value={saldo.valor} /></dd></div></dl>
-      <p className="hint">A disponibilidade da venda é verificada pelo servidor no momento da operação.</p>
-      {produto.ativo && open && <div className="actions"><Button onClick={() => setAction('compras')}>Registrar compra</Button>
-        <Button variant="secondary" onClick={() => setAction('vendas')}>Registrar venda</Button></div>}
+      <div className="actions">
+        {produto.ativo && open && <>
+          <Button aria-expanded={action?.kind === 'compras'} onClick={event => show({ kind: 'compras' }, event.currentTarget)}>Registrar compra</Button>
+          <Button variant="secondary" aria-expanded={action?.kind === 'vendas'} onClick={event => show({ kind: 'vendas' }, event.currentTarget)}>Registrar venda</Button>
+        </>}
+        <Button variant="secondary" aria-expanded={action?.kind === 'atividade'}
+          onClick={event => show({ kind: 'atividade', activate: !produto.ativo }, event.currentTarget)}>Alterar atividade</Button>
+      </div>
       {!open && <OpenContextHint />}
     </section>
-    <OperationForm key={String(produto.ativo)} title={produto.ativo ? 'Inativar produto' : 'Ativar produto'}
-      confirm="A atividade do produto muda e seu histórico permanece disponível." refresh={refresh}
-      submit={() => http.request<Product>(base + productUrl(produto.id), { method: 'PATCH', body: { ativo: !produto.ativo } })}
-      result={item => item.ativo ? 'Produto ativo.' : 'Produto inativo.'} />
-    {action && produto.ativo && open && calendar && period && <QueryContent query={plan}>{chart => {
-      const purchase = action === 'compras'
-      return <OperationForm key={action} title={purchase ? 'Compra de mercadorias' : 'Venda de mercadorias'}
-        confirm={`Registrar ${purchase ? 'compra' : 'venda'} de ${produto.descricao} no período selecionado e escriturar o lançamento correspondente?`}
-        refresh={refresh} submit={values => http.request<StockResult>(base + stock + '/' + action, {
-          method: 'POST', body: { ...calendar, produtoId: produto.id, data: readField(values, 'data'),
-            quantidade: readDecimal(values, 'quantidade', 6), valorUnitario: readDecimal(values, 'valorUnitario', 8),
-            historico: readField(values, 'historico'), contrapartidaId: readField(values, 'contrapartidaId') },
-        })}
-        result={item => <div><p>Movimento {item.movimentoId}</p><p>Quantidade: {formatDecimal(item.quantidade)}</p>
-          <p>Valor comercial <MoneyValue value={item.valorComercial} /> · {purchase ? 'Custo de entrada' : 'CMV (PEPS)'} <MoneyValue value={item.custoEstoque} /></p>
-          <EntryReference company={company} id={item.lancamentoId} number={item.numeroContabil} />
-          <div><Button variant="secondary" onClick={() => setAction(undefined)}>Voltar à ficha</Button></div></div>}>
-        <ContextDate period={period} />
-        <div className="account-two"><DecimalInput label="Quantidade" name="quantidade" scale={6} />
-          <DecimalInput label={purchase ? 'Custo unitário' : 'Preço unitário'} name="valorUnitario" scale={8} /></div>
-        <PlanAccount accounts={chart.contas.filter(eligible)} label="Contrapartida" name="contrapartidaId"
-          codes={purchase ? purchaseAccounts : salesAccounts} />
-        <Input label="Histórico" name="historico" required />
-      </OperationForm>
-    }}</QueryContent>}
-    {selected && open && period && <OperationForm key={selected.id} title="Estornar movimento"
-      confirm="O backend confere o último movimento efetivo e apura as partidas de reversão." refresh={refresh}
-      submit={values => http.request<Reversal>(base + stock + '/movimentos/' + selected.id + '/estornos', {
-        method: 'POST', body: { periodoDestinoId: period.id, data: readField(values, 'data'), historico: readField(values, 'historico') },
-      })} result={reversal => <ReversalResult company={company} reversal={reversal} />}>
-      <p>Movimento de <DateValue value={selected.data} /> · {selected.tipo === 'ENTRADA' ? 'Entrada' : 'Saída'}</p>
-      <EntryReference company={company} id={selected.lancamentoId} label="Lançamento original" />
-      <ContextDate period={period} minimum={selected.data} /><Input label="Histórico do estorno" name="historico" required />
-    </OperationForm>}
+    {action && <div ref={operation} tabIndex={-1} className="operation-stack">
+      <div><Button variant="secondary" onClick={close}>Voltar à ficha</Button></div>
+      {action.kind === 'atividade' && <OperationForm key={String(action.activate)} title={action.activate ? 'Ativar produto' : 'Inativar produto'}
+        confirm="A atividade do produto muda e seu histórico permanece disponível." refresh={refresh}
+        submit={() => http.request<Product>(base + productUrl(produto.id), { method: 'PATCH', body: { ativo: action.activate } })}
+        result={item => item.ativo ? 'Produto ativo.' : 'Produto inativo.'} />}
+      {(action.kind === 'compras' || action.kind === 'vendas') && produto.ativo && open && calendar && period && <QueryContent query={plan}>{chart => {
+        const purchase = action.kind === 'compras'
+        return <OperationForm key={action.kind} title={purchase ? 'Compra de mercadorias' : 'Venda de mercadorias'}
+          confirm={`Registrar ${purchase ? 'compra' : 'venda'} de ${produto.descricao} no período selecionado e escriturar o lançamento correspondente?`}
+          refresh={refresh} submit={values => http.request<StockResult>(base + stock + '/' + action.kind, {
+            method: 'POST', body: { ...calendar, produtoId: produto.id, data: readField(values, 'data'),
+              quantidade: readDecimal(values, 'quantidade', 6), valorUnitario: readDecimal(values, 'valorUnitario', 8),
+              historico: readField(values, 'historico'), contrapartidaId: readField(values, 'contrapartidaId') },
+          })}
+          result={item => <div className="ledger-section">
+            <p>{purchase ? 'Compra registrada.' : 'Venda registrada.'}</p>
+            <dl className="facts ledger-figures operation-figures">
+              <div><dt>Quantidade movimentada</dt><dd>{formatDecimal(item.quantidade)} {produto.unidade}</dd></div>
+              <div><dt>{purchase ? 'Valor comercial' : 'Receita da venda'}</dt><dd><MoneyValue value={item.valorComercial} /></dd></div>
+              <div><dt>{purchase ? 'Custo de entrada' : 'CMV (PEPS)'}</dt><dd><MoneyValue value={item.custoEstoque} /></dd></div>
+            </dl>
+            {current && movimentos.some(movement => movement.id === item.movimentoId)
+              ? <p>Saldo atualizado: {formatDecimal(saldo.quantidade)} {produto.unidade} · Valor contábil do estoque <MoneyValue value={saldo.valor} /></p>
+              : <p>O saldo após esta operação ainda precisa ser confirmado pela consulta da ficha.</p>}
+            <EntryReference company={company} id={item.lancamentoId} number={item.numeroContabil} /></div>}>
+          <ContextDate period={period} />
+          <div className="account-two"><DecimalInput label="Quantidade" name="quantidade" scale={6} />
+            <DecimalInput label={purchase ? 'Custo unitário' : 'Preço unitário'} name="valorUnitario" scale={8} /></div>
+          <PlanAccount accounts={chart.contas.filter(eligible)} label="Contrapartida" name="contrapartidaId"
+            codes={purchase ? purchaseAccounts : salesAccounts} />
+          <Input label="Histórico" name="historico" required />
+        </OperationForm>
+      }}</QueryContent>}
+      {selected && open && period && <OperationForm key={selected.id} title="Estornar movimento"
+        confirm="O backend confere o último movimento efetivo e apura as partidas de reversão." refresh={refresh}
+        submit={values => http.request<Reversal>(base + stock + '/movimentos/' + selected.id + '/estornos', {
+          method: 'POST', body: { periodoDestinoId: period.id, data: readField(values, 'data'), historico: readField(values, 'historico') },
+        })} result={reversal => <ReversalResult company={company} reversal={reversal} />}>
+        <p>Movimento de <DateValue value={selected.data} /> · {selected.tipo === 'ENTRADA' ? 'Entrada' : 'Saída'}</p>
+        <EntryReference company={company} id={selected.lancamentoId} label="Lançamento original" />
+        <ContextDate period={period} minimum={selected.data} /><Input label="Histórico do estorno" name="historico" required />
+      </OperationForm>}
+    </div>}
     {movimentos.length ? <DataTable label="Movimentos de estoque" headers={['Data', 'Tipo', 'Quantidade', 'Custo total', 'Referências']}>
       {movimentos.map(item => <tr key={item.id}><td><DateValue value={item.data} /></td>
         <th scope="row">{item.tipo === 'ENTRADA' ? 'Entrada' : 'Saída'}</th>
-        <td>{formatDecimal(item.quantidade)}</td><td className="money"><MoneyValue value={item.valorTotal} /></td>
+        <td className="money">{formatDecimal(item.quantidade)}</td><td className="money"><MoneyValue value={item.valorTotal} /></td>
         <td>{item.lancamentoId && <EntryReference company={company} id={item.lancamentoId} />}
           {reversed.get(item.id) && <div><ReversalResult company={company} reversal={reversed.get(item.id)!} /></div>}
           {open && latest?.id === item.id && <QueryContent query={latestEntry}>{({ lancamento }) =>
             lancamento.origem === 'ESTOQUE' && lancamento.status === 'CONFIRMADO'
-              ? <div><Button variant="secondary" onClick={() => setReverse(item.id)}>Preparar estorno</Button></div>
+              ? <div><Button variant="secondary" aria-expanded={selected?.id === item.id}
+                onClick={event => show({ kind: 'estorno', movement: item }, event.currentTarget)}>Preparar estorno</Button></div>
               : null}</QueryContent>}</td></tr>)}
     </DataTable> : <EmptyState title="Nenhum movimento registrado" />}
   </>

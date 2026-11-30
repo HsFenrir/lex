@@ -93,12 +93,10 @@ A revisão de 29/11/2026 aprovou typecheck, lint, build, 26 testes Vitest e seis
 
 ## Decisões ainda abertas
 
-## Revisão do 13C e prioridades do 13D
+## Revisão final de IHC e acessibilidade
 
-O 13C validou estoque, patrimônio, depreciação, conciliação, fechamento e auditoria. A revisão externa das 22 capturas aprovou a estrutura geral e a identidade visual. Os testes dirigidos verificaram reflow, navegação mobile por teclado e acessibilidade automatizada nas telas selecionadas. A avaliação integral de acessibilidade permanece pendente.
+O 13D organizou os formulários de estoque e suas confirmações, destacou valores oficiais na ficha de patrimônio e separou o resumo dos diagnósticos da tabela de conciliação. Os filtros de auditoria usam descrições associadas a códigos reais. A hierarquia das tabelas foi preservada e a rolagem horizontal é operável pelo teclado quando o conteúdo excede a largura.
 
-- Prioridade alta no 13D: organizar formulários da ficha de estoque, resumir diagnósticos de conciliação e melhorar o uso das tabelas no mobile.
-- Prioridade média: tornar os filtros de auditoria mais compreensíveis, destacar valor comercial e CMV e reforçar a hierarquia dos valores patrimoniais.
-- Melhoria opcional: indicadores contábeis oficiais na visão geral.
+A avaliação dirigida verificou reflow, contraste automatizado, rótulos, seleção, foco, feedback, navegação mobile e interação com diálogos em telas representativas. A referência foi WCAG 2.2 AA. Testes com tecnologias assistivas, avaliação manual de todos os critérios e estudo com usuários ainda são necessários para uma conclusão de conformidade. Indicadores na visão geral continuam opcionais. [Cobertura e resultados](../frontend/README.md#13d--validação-final)
 
 A hospedagem local em mesma origem HTTPS foi definida para o teste acadêmico. A incorporação dos estáticos ao JAR, a implantação efetiva, o preparo da demonstração e a avaliação acadêmica integral permanecem pendentes. [Decisão de hospedagem](andamento.md)

@@ -50,8 +50,10 @@ export function PasswordInput({ label, hint, error, ...props }: InputHTMLAttribu
   </div>}</Field>
 }
 
-export function Select({ label, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & { label: string }) {
-  return <Field label={label}>{access => <div className="select">
+export function Select({ label, hint, error, children, ...props }: SelectHTMLAttributes<HTMLSelectElement> & {
+  label: string; hint?: string; error?: string
+}) {
+  return <Field label={label} hint={hint} error={error}>{access => <div className="select">
     <select {...props} {...access}>{children}</select><ChevronDown size={16} aria-hidden />
   </div>}</Field>
 }
@@ -129,8 +131,25 @@ export function Dialog({ title, children, onClose, busy = false, className, head
 }
 
 export function DataTable({ headers, children, label }: { headers: string[]; children: ReactNode; label: string }) {
-  return <div className="table-frame" tabIndex={0} role="region" aria-label={label}>
-    <table><thead><tr>{headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead><tbody>{children}</tbody></table>
+  const frame = useRef<HTMLDivElement>(null)
+  const table = useRef<HTMLTableElement>(null)
+  const hintId = useId()
+  const [scrollable, setScrollable] = useState(false)
+  useEffect(() => {
+    const viewport = frame.current
+    const content = table.current
+    if (!viewport || !content || typeof ResizeObserver === 'undefined') return
+    const observer = new ResizeObserver(() => setScrollable(viewport.scrollWidth > viewport.clientWidth))
+    observer.observe(viewport)
+    observer.observe(content)
+    return () => observer.disconnect()
+  }, [])
+  return <div className="table-block">
+    {scrollable && <p className="hint table-hint" id={hintId}>Deslize a tabela ou use as setas para ver mais colunas.</p>}
+    <div className="table-frame" ref={frame} tabIndex={scrollable ? 0 : undefined} role="region" aria-label={label}
+      aria-describedby={scrollable ? hintId : undefined}>
+      <table ref={table}><thead><tr>{headers.map(header => <th key={header} scope="col">{header}</th>)}</tr></thead><tbody>{children}</tbody></table>
+    </div>
   </div>
 }
 

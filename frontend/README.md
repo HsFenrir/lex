@@ -1,4 +1,4 @@
-# LEX frontend · Incrementos 13A, 13B e 13C
+# LEX frontend · Incrementos 13A–13D
 
 Interface local do Plano B na branch `feat/frontend-contingencia`. A aplicação consome 62 endpoints da API Spring em `/api/v1` e usa a mesma origem para os cookies de sessão.
 
@@ -144,4 +144,21 @@ O 13C está apto para commit. Typecheck, lint, build e 29 testes Vitest passaram
 
 O Vite emite `dist/index.html`, `dist/assets/` com nomes versionados por hash e `dist/licencas/`. A hospedagem definida para o teste acadêmico usa o JAR no Windows, PostgreSQL local e Tailscale Funnel na mesma origem HTTPS. A integração de produção segue pendente. O roteamento usa URLs SPA e requer fallback de navegação para `index.html` nas rotas conhecidas, inclusive em acesso direto e recarregamento. O fallback deve excluir a API e os recursos estáticos. A integração de produção exige autorização explícita das páginas e dos assets previstos na configuração vigente de negação padrão do Spring Security. [Topologia e validações pendentes](../docs/andamento.md#hospedagem-definida-para-o-teste-acadêmico)
 
-O 13D concentra a revisão integrada e o refinamento visual, com atenção à densidade das fichas e tabelas em telas compactas. Cadastro inicial e complementação de calendário legado usam seus comandos próprios quando aplicáveis. O cadastro empresarial normal já provisiona o plano e o calendário. A revisão acadêmica de usabilidade e a conformidade integral de acessibilidade dependem de avaliação subsequente.
+O próximo incremento prepara a implantação no Windows e o teste de capacidade. O cadastro empresarial normal provisiona o plano e o calendário. A revisão acadêmica com usuários e a avaliação integral de acessibilidade dependem de evidência específica.
+
+## 13D — Validação final
+
+O 13D partiu do checkpoint publicado do 13C `2fb9f2e5ef1ce64abcc77f7694ed2bce3888c86b`. O frontend ficou apto para integração à main com 62 contratos. As consultas individuais de exercício e competência são complementares porque as listagens fornecem os campos necessários ao contexto, à validação das seleções e à continuidade.
+
+- Estoque usa uma operação por vez, com atividade em ação secundária, entrada contextual para estorno e retorno de foco ao fechar o formulário. A resposta de compra ou venda distingue quantidade, valor comercial ou receita, custo e referência. O saldo atualizado exige leitura bem-sucedida da ficha que contenha o movimento confirmado.
+- A regressão de escrita incerta verificou primeira leitura ainda antiga, atualização manual, fechamento e alternância do formulário sem reenvio. Uma resposta `429` mantém o `Retry-After` mesmo após fechar e reabrir o formulário na mesma visita. O estado é local à rota e ao contexto. Sair, mudar de contexto ou recarregar encerra essa proteção local. Consulte o estado efetivo antes de repetir o comando.
+- Conciliação resume e filtra o diagnóstico recebido. Controles de fechamento ficam antes da tabela. Patrimônio destaca custo, depreciação acumulada e valor líquido. Auditoria mantém a consulta por código exato, incluindo códigos futuros, e por UUID.
+- Tabelas preservam os cabeçalhos e o alinhamento de valores. Quando há excesso horizontal, a região recebe foco pelo teclado e apresenta uma instrução de rolagem. Erros de seleção de conta ficam associados ao campo correspondente.
+
+Na árvore final passaram typecheck, lint, build, 29 Vitest e dez jornadas Playwright, quatro reais e seis simuladas, com zero falhas ou ignorados. O npm audit retornou zero vulnerabilidades. As jornadas reais usaram apenas `lex_frontend_13c`, PostgreSQL 18.4 e schema V15. Os 253 testes Java permanecem como evidência anterior.
+
+A suíte percorreu autenticação, alteração de senha, cadastro de empresa, troca de contexto, abertura, plano, lançamentos, partidas, confirmações, cancelamentos, estornos e livros e demonstrações com os seis endpoints PDF. Também cobriu PEPS, importações, aquisição, depreciação, conciliação, fechamento, continuidade e auditoria. As regressões simuladas incluem empresa arquivada, recuperação de sessão e resposta incerta.
+
+As capturas ficam em `.validation/evidencias/13d-validado/` e usam 1440 × 900, 1280 × 720, 768 × 1024 e 390 × 844 conforme a tela. A avaliação com referência em WCAG 2.2 AA combinou axe, teclado, foco, diálogo, rolagem, reflow e inspeção visual em telas representativas. Permanecem em aberto a avaliação em leitores de tela, a revisão manual de todos os critérios e a avaliação com usuários. [WCAG 2.2](https://www.w3.org/TR/WCAG22/)
+
+RA06 segue não aplicável. A DRE e o PDF continuam no escopo. As variantes da marca e o PDF institucional foram preservados. O teste preliminar de conectividade HTTPS foi encerrado e a implantação efetiva permanece pendente, assim como o manual de utilização.

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react'
 import { Link, Outlet, useLocation } from 'react-router'
 import { useQuery, useQueryClient } from '@tanstack/react-query'
 import type { UseQueryResult } from '@tanstack/react-query'
-import { Alert, Button, EmptyState, ErrorState, Input, Loading, Select } from '../../components/ui'
+import { Alert, Button, EmptyState, ErrorState, Input, Loading, Select, useCooldown } from '../../components/ui'
 import { ApiError, WriteOutcomeUnknown } from '../../lib/http'
 import { normalizeDecimal, formatMoney } from '../../lib/decimal'
 import { readField } from '../../hooks/use-command'
@@ -58,7 +58,7 @@ export function QueryContent<T>({ query, children }: { query: UseQueryResult<T>;
   return <>{children(query.data)}</>
 }
 
-type WriteState = 'sending' | 'uncertain' | undefined
+type WriteState = { status: 'sending' | 'uncertain' } | { retryAt: number } | undefined
 const OperationWrites = createContext<{
   states: Record<string, WriteState>
   set: (title: string, state: WriteState) => void
@@ -77,7 +77,7 @@ function OperationalVisit() {
   } }}><Outlet /></OperationWrites.Provider>
 }
 
-export function OperationForm<T>({ title, confirm, children, submit, result, refresh, complete = true }: {
+export function OperationForm<T>({ title, confirm, children, submit, result, refresh, complete = true, compact = false }: {
   title: string
   confirm: string
   children?: ReactNode
@@ -85,43 +85,48 @@ export function OperationForm<T>({ title, confirm, children, submit, result, ref
   result: (value: T) => ReactNode
   refresh: () => Promise<void>
   complete?: boolean
+  compact?: boolean
 }) {
   const [snapshot, setSnapshot] = useState<() => Promise<T>>()
   const [outcome, setOutcome] = useState<{ value: T }>()
   const writes = useContext(OperationWrites)
-  const state = writes.states[title]
-  return <section className="card form-card">
-    <h2>{title}</h2>
+  const write = writes.states[title]
+  const state = write && 'status' in write ? write.status : undefined
+  const blocked = useCooldown(write && 'retryAt' in write ? write.retryAt : undefined)
+  return <div className={compact ? 'operation-stack' : 'card form-card'}>
+    {!compact && <h2>{title}</h2>}
     {outcome && <Alert tone="success">{result(outcome.value)}</Alert>}
     {state === 'uncertain' && <Alert tone="warning">A operação pode ainda estar em processamento. Confira o estado na consulta antes de iniciar outro envio.
       <div className="error-action"><Button variant="secondary" onClick={() => void refresh()}>Atualizar consultas</Button></div>
     </Alert>}
     {state === 'sending' && <Loading label="Aguardando resposta da operação…" />}
+    {blocked > 0 && <p className="hint">Aguarde {blocked} s antes de tentar novamente.</p>}
     {(!complete || !outcome) && state !== 'uncertain' && <form className="form" inert={state === 'sending'} onSubmit={event => {
       event.preventDefault()
-      if (state) return
+      if (state || blocked) return
       const values = new FormData(event.currentTarget)
       setSnapshot(() => () => submit(values))
     }}>
       {children}
-      <div><Button type="submit">{title}</Button></div>
+      <div><Button type="submit" disabled={blocked > 0}>{title}</Button></div>
     </form>}
     {snapshot && <AccountingConfirm title={'Confirmar ' + title.toLocaleLowerCase('pt-BR')}
       close={() => setSnapshot(undefined)} action={async () => {
-        writes.set(title, 'sending')
+        writes.set(title, { status: 'sending' })
         try {
           const value = await snapshot()
           setOutcome({ value })
           writes.set(title, undefined)
         } catch (error) {
           const uncertain = error instanceof WriteOutcomeUnknown
-          writes.set(title, uncertain ? 'uncertain' : undefined)
+          writes.set(title, uncertain ? { status: 'uncertain' }
+            : error instanceof ApiError && error.retryAt ? { retryAt: error.retryAt } : undefined)
           if (!uncertain) throw error
         }
         setSnapshot(undefined)
         await refresh()
       }}><p>{confirm}</p></AccountingConfirm>}
-  </section>
+  </div>
 }
 
 export function readDecimal(data: FormData, field: string, scale: number, zero = false) {

@@ -1,7 +1,9 @@
 import { expect, test } from '@playwright/test'
+import { evidence } from './visual'
 
-test('escrita de estoque incerta bloqueia reenvio e permite recuperar a consulta', async ({ page }) => {
+test('escrita de estoque incerta mantém o bloqueio ao fechar ou alternar formulários', async ({ page }) => {
   let writes = 0
+  let sales = 0
   let reads = 0
   let persisted = false
   const product = { id: 'prod', codigo: 'UN-01', descricao: 'Produto de teste', unidade: 'UN', ativo: true }
@@ -22,6 +24,10 @@ test('escrita de estoque incerta bloqueia reenvio e permite recuperar a consulta
       expect(route.request().postDataJSON()).toMatchObject({ produtoId: 'prod', quantidade: '1.125000', valorUnitario: '1.12345678' })
       return route.abort()
     }
+    if (path.endsWith('/estoque/vendas')) {
+      sales++
+      return route.fulfill({ status: 429, headers: { 'Retry-After': '60' } })
+    }
     return route.fulfill({ status: 404 })
   })
   await page.goto('/estoque/produtos/prod')
@@ -39,12 +45,31 @@ test('escrita de estoque incerta bloqueia reenvio e permite recuperar a consulta
   persisted = true
   await page.getByRole('button', { name: 'Atualizar consultas' }).click()
   await expect(page.getByText('1,125000 UN')).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar à ficha' }).click()
+  const purchase = page.getByRole('button', { name: 'Registrar compra' })
+  await expect(purchase).toBeFocused()
+  await expect(page.getByText(/pode ainda estar em processamento/)).toHaveCount(0)
   await page.getByRole('button', { name: 'Registrar venda' }).click()
   await expect(page.getByRole('button', { name: 'Venda de mercadorias', exact: true })).toBeVisible()
+  await page.getByLabel('Quantidade', { exact: true }).fill('1')
+  await page.getByLabel('Preço unitário', { exact: true }).fill('2,50')
+  await page.getByLabel('Contrapartida', { exact: true }).selectOption('caixa')
+  await page.getByLabel('Histórico', { exact: true }).fill('Venda fictícia')
+  await page.getByRole('button', { name: 'Venda de mercadorias', exact: true }).click()
+  const dialog = page.getByRole('dialog')
+  await dialog.getByRole('button', { name: /^Confirmar/ }).click()
+  await expect(dialog.getByRole('alert')).toContainText('Limite de solicitações')
+  await page.keyboard.press('Escape')
+  await expect(dialog).toHaveCount(0)
+  await page.getByRole('button', { name: 'Voltar à ficha' }).click()
+  await page.getByRole('button', { name: 'Registrar venda' }).click()
+  await expect(page.getByRole('button', { name: 'Venda de mercadorias', exact: true })).toBeDisabled()
   await page.getByRole('button', { name: 'Registrar compra' }).click()
   await expect(page.getByText(/pode ainda estar em processamento/)).toBeVisible()
   await expect(page.getByRole('button', { name: 'Compra de mercadorias', exact: true })).toHaveCount(0)
   expect(writes).toBe(1)
+  expect(sales).toBe(1)
+  await evidence(page, 'compra-resposta-incerta', '13d')
 })
 
 test('auditoria pagina e expande um evento de entidade excluída', async ({ page }) => {
@@ -71,4 +96,9 @@ test('auditoria pagina e expande um evento de entidade excluída', async ({ page
   await page.getByRole('button', { name: 'Próxima' }).click()
   await expect(page.getByText('id-excluido-2')).toBeVisible()
   expect([...new Set(calls.map(url => url.searchParams.get('pagina')))]).toEqual(['0', '1'])
+  await page.getByLabel('Código da ação').fill('ACAO_FUTURA')
+  await page.getByLabel('Código da entidade').fill('LANCAMENTO_CONTABIL')
+  await page.getByRole('button', { name: 'Aplicar filtros' }).click()
+  await expect.poll(() => calls.at(-1)?.searchParams.get('acao')).toBe('ACAO_FUTURA')
+  expect(calls.at(-1)?.searchParams.get('entidade')).toBe('LANCAMENTO_CONTABIL')
 })

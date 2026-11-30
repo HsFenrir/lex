@@ -407,7 +407,15 @@ Typecheck, lint, build e 29 testes Vitest passaram. A rodada completa aprovou qu
 
 O desenvolvedor confirmou que a diretriz acadêmica dispensa o modelo específico de DRE. RA06 permanece na matriz como não aplicável por alteração da diretriz. A estrutura atual, a consulta e a exportação PDF seguem obrigatórias. A versão monocromática negativa em creme já consta do M.I.V. A atualização do PDF institucional foi retirada do incremento 15. O manual de utilização continua obrigatório. [Matriz acadêmica](validacao-backend.md#matriz-acadêmica) · [Identidade visual](identidade-visual.md)
 
-O próximo incremento é o **13D**, com revisão integrada, IHC, acessibilidade e responsividade. A revisão externa aprovou a estrutura e a identidade visual nas 22 capturas operacionais. Os refinamentos priorizados estão no guia. [Prioridades do 13D](guia-frontend.md#revisão-do-13c-e-prioridades-do-13d)
+O **13C** foi publicado em `2fb9f2e5ef1ce64abcc77f7694ed2bce3888c86b`. A revisão externa aprovou a estrutura e a identidade visual nas 22 capturas operacionais do incremento.
+
+### 13D — Validação final do frontend
+
+**APTO para commit e posterior integração à main.** A implementação funcional e a validação integrada do frontend estão concluídas. Os 62 contratos permanecem integrados. O estoque usa um formulário por vez, preserva os bloqueios de escrita por visita e só identifica um saldo como atualizado depois de consultar a ficha e encontrar o movimento confirmado. A conciliação agrupa e filtra os diagnósticos reais. As ações de fechamento ficam junto ao estado do exercício. A ficha patrimonial destaca custo, depreciação e valor líquido. Auditoria oferece descrições associadas a códigos reais, com entrada livre de códigos. As tabelas preservam a estrutura contábil e informam quando há rolagem horizontal por toque ou teclado.
+
+Passaram typecheck, lint, build, 29 Vitest e dez jornadas Playwright, quatro reais e seis simuladas. O npm audit retornou zero vulnerabilidades. Os 253 testes Java foram reutilizados como evidência do backend preservado. A avaliação dirigida usou WCAG 2.2 AA como referência. A validação de acessibilidade com tecnologias assistivas e usuários representativos ainda requer avaliação específica. [Regressões e capturas](../frontend/README.md#13d--validação-final) · [Cobertura acadêmica](validacao-backend.md)
+
+RA06 segue não aplicável. O M.I.V. institucional e seus assets foram preservados. A próxima etapa é o **incremento 14**, para preparar a implantação. Link público, demonstração e manual de utilização continuam pendentes.
 
 **Regra da escrituração efetiva.** Lançamentos `CONFIRMADOS`, inclusive os estornos confirmados, e lançamentos originais `ESTORNADOS` integram a escrituração. Cada um produz efeitos na sua própria data contábil, respeitado o corte do relatório. Lançamentos em `RASCUNHO` ficam fora dos saldos. O original e seu estorno podem produzir efeitos em períodos diferentes.
 
@@ -422,6 +430,8 @@ O desenvolvedor informou a instalação e autenticação do Tailscale 1.104.7, a
 O equipamento medido tem Intel Core i7-7500U a 2,70 GHz, dois núcleos físicos, quatro processadores lógicos, 8 GB de RAM instalada, 1,21 GB disponível no momento da medição e 49,63 GB livres no SSD. O serviço `postgresql-x64-18` estava ativo com início automático e o Java instalado era 21.0.10 LTS. A medição Wi-Fi registrou 95 Mbps de download e 67,92 Mbps de upload. Para Ethernet, foram informados aproximadamente 300 Mbps e 250 Mbps.
 
 Parâmetros preliminares para validação no 14 incluem heap inicial de 128 MB e máximo de 1.024 MB, pool JDBC de uma a cinco conexões, uma instância e as quatro operações criptográficas simultâneas existentes. A capacidade para a meta de 30 alunos simultâneos ainda precisa de teste. Autenticação, autorização, CSRF, auditoria e precisão contábil seguem como requisitos.
+
+O incremento 14 deve preparar o perfil de produção e o empacotamento dos estáticos do React no JAR. O fallback da SPA deve atender somente às rotas de navegação previstas, preservando os caminhos de API e assets. Provisionar usuário e permissões próprios para `lex_prod`, garantir cookies seguros e CSRF na origem HTTPS, configurar confiança restrita no proxy e verificar o rate limiting e a capacidade. Executar a suíte Java integral após as alterações de empacotamento ou configuração.
 
 ## 6. Backlog e riscos
 
