@@ -50,7 +50,7 @@ Quatro jornadas reais no Edge passaram contra o JAR, incluindo login, sessão, r
 
 O empacotamento de 30/11/2026 concluiu com `BUILD SUCCESS`, 17 recursos estáticos verificados e JAR de 65.742.274 bytes. O SHA-256 do novo build coincidiu com o artefato do 14A. A inspeção local confirmou Java 21.0.10, cliente PostgreSQL 18.4 e Tailscale 1.104.7. Havia cerca de 1 GiB de memória física livre. Execute somente uma JVM do LEX por vez na máquina principal.
 
-O desenvolvedor confirmou o provisionamento do cluster `lex_prod_14b`, com SCRAM, ACL restrita e schema V15, e uma publicação temporária em `https://lex.tailb867df.ts.net/` acessível por celular em 4G. A raiz e `/relatorios` retornaram 200, a API de empresas sem sessão retornou 401 e um asset inexistente retornou 404. O CSRF retornou 200 via HTTPS. O cookie `LEXSESSION` apresentou Secure, HttpOnly e SameSite=Lax. A inspeção que abriu a preparação da homologação encontrou a produção parada e o Funnel sem publicação ativa. A validação autenticada por HTTPS, a análise dos cabeçalhos do Funnel e o backup real permanecem pendentes. Os testes locais do colaborador devem usar o cluster próprio. [Homologação independente](homologacao.md)
+O desenvolvedor confirmou o provisionamento do cluster `lex_prod_14b`, com SCRAM, ACL restrita e schema V15, e uma publicação temporária em `https://lex.tailb867df.ts.net/` acessível por celular em 4G. A raiz e `/relatorios` retornaram 200, a API de empresas sem sessão retornou 401 e um asset inexistente retornou 404. O CSRF retornou 200 via HTTPS. O cookie `LEXSESSION` apresentou Secure, HttpOnly e SameSite=Lax. Em 01/12/2026, a validação autenticada pela mesma origem HTTPS passou em cinco jornadas com encaminhamento exclusivo para a homologação na porta 18082 e com produção desligada. A inspeção de encerramento encontrou somente o PostgreSQL de produção em `127.0.0.1:55480` e o Funnel sem rota ativa. [Evidências da homologação](homologacao.md)
 
 Na inspeção, o serviço PostgreSQL instalado escutava em `0.0.0.0:5432` e `[::]:5432`. Isso descreve o bind e não demonstra acessibilidade externa. O procedimento usa um cluster PostgreSQL 18 separado, com SCRAM, somente em `127.0.0.1:55480`. O administrador do cluster é distinto do papel `lex_prod_app`, proprietário apenas de `lex_prod`. O papel proprietário executa Flyway e atende a aplicação, com poderes DDL nessa base. Separar migrador de executor reduziria esse poder durante a operação, ao custo de um fluxo adicional de migração e grants. O serviço existente e as bases de desenvolvimento e teste ficam fora do procedimento.
 
@@ -65,7 +65,7 @@ curl.exe --fail https://lex.tailb867df.ts.net/
 curl.exe --fail -H 'Forwarded: for=192.0.2.14;proto=http' -H 'X-Forwarded-For: 192.0.2.14' -H 'X-Forwarded-Proto: http' https://lex.tailb867df.ts.net/
 ```
 
-O diagnóstico informa se o peer TCP está no loopback, se os cabeçalhos chegaram, quantas entradas foram recebidas e em quais posições apareceu o marcador. Para o protocolo, distingue `http` e `https` e resume os demais valores. O ensaio local confirmou o loopback e a detecção de marcadores, sem emissão de IPs de clientes ou cookies. O comportamento pelo Funnel ainda precisa ser medido. Registre se o marcador foi mantido, concatenado ou descartado. A ausência de marcador isoladamente não prova origem confiável. Encerre primeiro o Funnel em primeiro plano com Ctrl+C, confira seu status e encerre o diagnóstico com Ctrl+C. Preserve `forward-headers-strategy: none`.
+O diagnóstico informa se o peer TCP está no loopback e resume a presença, quantidade e posição de marcadores. O código procura especificamente `192.0.2.14`. Um valor diferente não testa preservação desse marcador. Para o protocolo, distingue `http` e `https` e resume os demais valores. O ensaio anterior foi uma chamada direta em loopback e confirmou apenas a detecção do marcador pelo utilitário, sem emissão de IPs de clientes ou cookies. Ele não demonstra se o Funnel descarta, acrescenta ou preserva cabeçalhos. Registre separadamente o ensaio em redes externas antes de avaliar qualquer modelo de confiança. Encerre primeiro o Funnel em primeiro plano com Ctrl+C, confira seu status e encerre o diagnóstico com Ctrl+C. Preserve `forward-headers-strategy: none`.
 
 ### Ensaio HTTPS da aplicação
 
@@ -75,6 +75,24 @@ Após autorização e confirmação de que o Funnel aponta somente para 18080, v
 
 ### Backup e restauração
 
+O primeiro backup efetivo de `lex_prod` foi concluído em 01/12/2026 às 00h33min42s. O dump customizado de 116.944 bytes e seu arquivo de verificação de 130 bytes ficaram em `%LOCALAPPDATA%\LEX\backups-prod`, fora do repositório, com ACL restrita ao proprietário, administradores e sistema. A conferência somente de leitura confirmou o nome do arquivo e a igualdade do SHA-256 calculado com o registrado, `19DD7E90136EBA87D1EA917B6B6FB01A910B10A5F1BF62F7CFBEB008A35E971F`.
+
+No encerramento da homologação, o operador observou aviso de ausência de `postmaster.pid` e confirmou que as portas estavam livres. Na inicialização do PostgreSQL de produção, houve aviso de possível servidor existente e a inicialização foi bem-sucedida. A causa dos avisos permanece indeterminada.
+
 Após autorização, execute `./scripts/backup-prod.ps1 -Diretorio <diretorio-restrito>` em uma pasta existente, fora do repositório e com ACL restrita ao responsável. O script verifica a identidade da base antes do dump, usa formato customizado, valida o índice com `pg_restore --list` e gera um SHA-256. Guarde uma cópia independente e criptografada. A retenção proposta é de sete dias, ajustável para cobrir a avaliação.
 
-Verifique o SHA-256 da cópia, provisione uma base nova e isolada (por exemplo, `lex_restore_14b`) e confirme com `psql` o host, a porta, a base e o usuário de restauração. Nesse destino, use `pg_restore -h 127.0.0.1 -p <porta-isolada> -U <usuario-de-restauracao> -W -d lex_restore_14b --exit-on-error --no-owner --no-privileges <arquivo.dump>`. Confira a versão Flyway, as constraints, as contagens e consultas representativas. A leitura do índice não comprova recuperação. Backup real e restauração integral aguardam autorização e execução. Se a restauração ficar para o 14C, registre-a como pendência.
+O backup exige somente o PostgreSQL de produção, sem iniciar a JVM ou mudar o Funnel. Para uma instância parada, confira a porta 55480 e o diretório do cluster já provisionado. Após autorização execute em PowerShell:
+
+```powershell
+$lexPgCtl = Join-Path $env:ProgramFiles 'PostgreSQL\18\bin\pg_ctl.exe'
+$lexProd = Join-Path $env:LOCALAPPDATA 'LEX\postgres-prod'
+& $lexPgCtl -D $lexProd status
+# Se parado e a porta 55480 estiver livre:
+& $lexPgCtl -D $lexProd -l "$lexProd/server.log" -o '-h 127.0.0.1 -p 55480 -c cluster_name=lex_prod_14b' -w start
+# Use uma pasta existente, restrita e fora do repositorio:
+.\scripts\backup-prod.ps1 -Diretorio (Read-Host 'Pasta restrita de backup')
+```
+
+Registre o tamanho e o SHA-256 retornados pelo script. Se o cluster foi iniciado só para o backup, encerre-o após a conferência com `& $lexPgCtl -D $lexProd -m fast -w stop`. A restauração do dump em base separada e o teste de capacidade para 30 alunos ficam no 14C.
+
+Verifique o SHA-256 da cópia, provisione uma base nova e isolada (por exemplo, `lex_restore_14b`) e confirme com `psql` o host, a porta, a base e o usuário de restauração. Nesse destino, use `pg_restore -h 127.0.0.1 -p <porta-isolada> -U <usuario-de-restauracao> -W -d lex_restore_14b --exit-on-error --no-owner --no-privileges <arquivo.dump>`. Confira a versão Flyway, as constraints, as contagens e consultas representativas. A recuperação precisa ser comprovada por restauração integral com dados contábeis representativos. A restauração e a cópia independente criptografada permanecem pendentes para o 14C.

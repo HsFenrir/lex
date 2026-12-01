@@ -67,3 +67,26 @@ REVOKE ALL ON DATABASE lex_homolog FROM PUBLIC;
 ## Registro de defeitos
 
 Anote checkpoint ou SHA-256, navegador e versão, módulo, passos de reprodução, comportamento esperado e observado. Informe se o defeito ocorre em sessão nova ou após reiniciar. Compartilhe somente evidências fictícias, com tokens, cookies e senhas removidos. Este roteiro apoia os testes técnicos. O manual acadêmico permanece no incremento 15.
+
+## Regressão automatizada pela origem HTTPS
+
+Antes de executar, confirme no host que somente a instância de homologação está publicada e que `tailscale funnel status` aponta a origem HTTPS exclusivamente para `127.0.0.1:18082`. Verifique a identidade de `lex_homolog` pelo procedimento de inicialização. As jornadas criam contas e empresas fictícias próprias e conservam esses registros para auditoria. Use os comandos em uma sessão PowerShell dedicada, partindo da raiz:
+
+```powershell
+Set-Location frontend
+$env:LEX_E2E_LIVE = '1'
+$env:LEX_E2E_PACKAGED = '1'
+$env:LEX_E2E_HOMOLOG_HTTPS = '1'
+$env:LEX_BROWSER_CHANNEL = 'msedge'
+npm.cmd run test:browser
+```
+
+Feche a sessão após o teste para descartar as variáveis. O runner usa a origem HTTPS fixa de homologação e a validação normal de certificado. A execução reúne as quatro jornadas existentes e a checagem dedicada de cookies, renovação de CSRF e isolamento empresarial. As portas locais da suíte anterior continuam com sua configuração original.
+
+Na retomada de 01/12/2026, a instância em 18082 respondeu em HTTP local com 200 para a raiz, `/relatorios` e CSRF, 401 para a API de empresas sem sessão e 404 para um asset inexistente. Essas respostas são evidência local. O acesso por 4G informado pelo desenvolvedor pertence à janela pública anterior.
+
+Na mesma data, o status do Funnel confirmou uma única rota pública para `127.0.0.1:18082`. As mesmas cinco respostas foram reproduzidas pela origem HTTPS com certificado verificado. O Edge aprovou cinco jornadas em 2,5 minutos, com contas e empresas fictícias próprias. As quatro jornadas existentes cobriram cadastro, login, recuperação de sessão, logout, abertura, escrituração e estorno, relatórios e PDFs, PEPS e CMV, patrimônio e depreciação, conciliação, fechamento e auditoria. A jornada dedicada verificou `LEXSESSION` com Secure, HttpOnly e SameSite=Lax, `403` sem CSRF ou com o token anterior ao login, criação com token renovado, `404` para acesso à empresa por outra conta e navegação direta com recarregamento da SPA.
+
+Após o reinício informado pelo desenvolvedor, a checagem confirmou o JAR com o hash aprovado, o perfil `prod`, a JVM em `127.0.0.1:18082`, suas conexões PostgreSQL em `127.0.0.1:55482` no cluster `lex_homolog_14b` e a rota exclusiva no Funnel. As portas de produção 18080 e 55480 estavam livres. A repetição confirmou as cinco respostas HTTPS esperadas e aprovou novamente as cinco jornadas no Edge em 1,6 minuto, com novos cadastros fictícios.
+
+O ambiente independente e suas instruções foram publicados no GitHub em `92e32f3`. O desenvolvedor encerrou a instância hospedada após a validação. A inspeção de encerramento confirmou a ausência de rota ativa no Funnel e de listeners nas portas 18082 e 55482. Cada colaborador pode continuar usando sua instância local.

@@ -47,7 +47,7 @@ O **13A** foi publicado na branch `feat/frontend-contingencia` no commit `b01000
 
 O **13C**, publicado em `2fb9f2e5ef1ce64abcc77f7694ed2bce3888c86b`, completou a integração dos módulos e levou o total a **62 contratos**. As listagens de exercício e competência já fornecem os campos usados pela interface. O **13D** validou os fluxos integrados e refinou estoque, conciliação, patrimônio, auditoria e tabelas. Passaram typecheck, lint, build, 29 testes Vitest e dez jornadas Playwright, quatro reais e seis simuladas. A avaliação de acessibilidade foi dirigida a telas e comportamentos representativos. [Execução, cobertura e evidências](frontend/README.md)
 
-A diretriz acadêmica dispensa o modelo específico de DRE. A estrutura atual, a consulta e a exportação em PDF seguem no escopo. O acesso HTTPS básico ao LEX foi confirmado por celular em 4G durante publicação temporária. A sessão autenticada por HTTPS, o backup efetivo, o manual e a demonstração seguem pendentes. [Decisão de hospedagem e próximos passos](docs/andamento.md)
+A diretriz acadêmica dispensa o modelo específico de DRE. A estrutura atual, a consulta e a exportação em PDF seguem no escopo. O 14B validou a implantação local e o acesso HTTPS externo por 4G. A homologação independente foi publicada no GitHub em `92e32f3` e aprovou cinco jornadas autenticadas no Edge, inclusive após o reinício. O primeiro backup de produção foi gerado em 01/12/2026, com SHA-256 conferido. O 14C cobre restauração em base separada, cópia independente criptografada e capacidade para 30 alunos. O manual acadêmico e a demonstração seguem pendentes. [Evidências e próximos passos](docs/andamento.md)
 
 
 ## Tecnologias e arquitetura
@@ -192,9 +192,23 @@ Cada colaborador roda uma instância no próprio computador. A homologação usa
 
    Digite a senha de `lex_homolog_app`. O script verifica banco, sessão e porta, inicia o JAR em primeiro plano e limpa as variáveis temporárias ao sair. Aguarde o Flyway chegar à V15 e o servidor iniciar. Abra **`http://127.0.0.1:18082`** no Edge. Crie uma conta do LEX com dados fictícios. A senha do PostgreSQL é exclusiva dos scripts.
 
-4. Pressione Ctrl+C no terminal do JAR ao terminar. O banco preserva os dados entre sessões. Se o cluster estiver parado, execute `.\scripts\setup-homolog.ps1 -Start` e depois `.\scripts\start-homolog.ps1`. Para parar somente o cluster de homologação após a JVM, use o procedimento do roteiro.
+4. Para uma janela HTTPS autorizada no host Tailscale configurado, confirme que a produção está parada e confira `tailscale serve status` e `tailscale funnel status`. Com a porta HTTPS 443 livre, execute `tailscale funnel --bg 18082`. Confira que a rota pública aponta exclusivamente para 18082 antes de abrir `https://lex.tailb867df.ts.net/`.
 
-5. Se houver porta ocupada, confira o PID do listener e encerre apenas sua instância pelo terminal. Se o diretório já existir, preserve-o e use `-Start` somente para um cluster provisionado. Para erro de autenticação, confira o papel solicitado no prompt. Para login do navegador, use o endereço de loopback exato e verifique o cookie Secure. Para registrar defeitos, informe checkpoint ou SHA-256, versão do navegador, fluxo, resultado esperado e resultado observado. Remova senhas, tokens e dados pessoais do relato. [Roteiro, recuperação e diagnóstico](docs/homologacao.md)
+5. Para encerrar, confirme o alvo 18082 no status e, se for a publicação da porta 443, execute `tailscale funnel --https=443 18082 off`. Confira o status novamente. Pressione Ctrl+C no terminal do JAR. Para parar só o cluster dedicado após a JVM, use:
+
+   ```powershell
+   $lexPgCtl = Join-Path $env:ProgramFiles 'PostgreSQL\18\bin\pg_ctl.exe'
+   $lexHomolog = Join-Path $env:LOCALAPPDATA 'LEX\postgres-homolog'
+   & $lexPgCtl -D $lexHomolog status
+   # Se o status confirmar o cluster em execucao:
+   & $lexPgCtl -D $lexHomolog -m fast -w stop
+   ```
+
+   O banco preserva os dados entre sessões. Se o cluster estiver parado, execute `.\scripts\setup-homolog.ps1 -Start` e depois `.\scripts\start-homolog.ps1`.
+
+6. Se houver porta ocupada, confira o PID do listener e encerre apenas sua instância pelo terminal. Se o diretório já existir, preserve-o e use `-Start` somente para um cluster provisionado. Para erro de autenticação, confira o papel solicitado no prompt. Para login do navegador, use o endereço de loopback exato e verifique o cookie Secure. Para registrar defeitos, informe checkpoint ou SHA-256, versão do navegador, fluxo, resultado esperado e resultado observado. Remova senhas, tokens e dados pessoais do relato. [Roteiro, recuperação e diagnóstico](docs/homologacao.md)
+
+O desenvolvedor confirmou em 4G o acesso público à homologação durante uma janela de publicação. A mesma URL pode apontar para produção ou homologação em janelas distintas. Antes de usar a [suíte HTTPS](docs/homologacao.md#regressão-automatizada-pela-origem-https), confira que o Funnel aponta exclusivamente para a porta 18082.
 
 ## Compilar e executar em produção
 
@@ -267,7 +281,7 @@ Cada colaborador roda uma instância no próprio computador. A homologação usa
 5. **Valide em `http://127.0.0.1:18080`.** Confirme o listener exclusivo em loopback, Flyway V15, validação Hibernate, HTML, assets e uma rota direta. O desenvolvedor confirmou a inicialização e as respostas básicas da base final durante a janela de validação do 14B.
 6. **Publique temporariamente após validação local e autorização.** Confira `tailscale serve status` e `tailscale funnel status` antes de abrir o túnel. Com a configuração livre e o hostname esperado, execute `tailscale funnel 18080` em outro terminal e confira `tailscale funnel status`. O endereço pretendido é `https://lex.tailb867df.ts.net/`. Use instância descartável para jornadas que gravam dados. O modo `--bg` persiste até desativação e, se usado no dia da apresentação, requer acompanhamento explícito. A disponibilidade depende do processo Java, do PostgreSQL local e do Funnel.
 7. **Encerre a publicação e a aplicação.** Pressione Ctrl+C no terminal do Funnel em primeiro plano e confira `tailscale funnel status`. Para o modo em segundo plano, se o status confirmar que a única configuração da porta HTTPS 443 é a publicação do LEX, execute `tailscale funnel --https=443 18080 off` e confira novamente. Encerre o Java com Ctrl+C no terminal da aplicação e confirme que a porta 18080 foi liberada. Para parar somente o cluster dedicado, após o backup autorizado, use `pg_ctl -D <diretorio-do-cluster> -m fast -w stop`.
-8. **Faça backups quando autorizado.** Prepare uma pasta existente com ACL restrita fora do repositório e execute `./scripts/backup-prod.ps1 -Diretorio <pasta-restrita>`. Guarde uma cópia independente criptografada. A retenção inicial proposta é de sete dias. Valide a recuperação em outra base. Backup e restauração reais ainda aguardam execução.
+8. **Faça backups quando autorizado.** Prepare uma pasta existente com ACL restrita fora do repositório e execute `./scripts/backup-prod.ps1 -Diretorio <pasta-restrita>`. O primeiro backup foi concluído e teve o SHA-256 conferido. A cópia independente criptografada e a restauração em outra base ficam para o 14C. A retenção inicial proposta é de sete dias.
 
 [Referência operacional complementar](docs/producao.md)
 

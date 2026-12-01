@@ -431,13 +431,13 @@ O equipamento medido tem Intel Core i7-7500U a 2,70 GHz, dois núcleos físicos,
 
 Parâmetros preliminares para validação no 14 incluem heap inicial de 128 MB e máximo de 1.024 MB, pool JDBC de uma a cinco conexões, uma instância e as quatro operações criptográficas simultâneas existentes. A capacidade para a meta de 30 alunos simultâneos ainda precisa de teste. Autenticação, autorização, CSRF, auditoria e precisão contábil seguem como requisitos.
 
-O PR #1 integrou o 13D à `main` em `789f1fe`. O 14A está apto para commit. O desenvolvedor aprovou 259 testes Java com `scripts/test.ps1`. O empacotamento foi validado com 29 testes Vitest, quatro jornadas reais contra o JAR e as seis jornadas simuladas reaproveitadas do 13D. A publicação segue pendente. A próxima etapa é o 14B, com provisionamento de `lex_prod`, backup e restauração, origem HTTPS e verificação do proxy. O 14C contempla capacidade e rate limiting na hospedagem. [Procedimento e evidências](producao.md)
+O PR #1 integrou o 13D à `main` em `789f1fe`. O 14A foi publicado em `9e66a18`. O desenvolvedor aprovou 259 testes Java com `scripts/test.ps1`. A validação do empacotamento reaproveitou 29 testes Vitest, quatro jornadas reais contra o JAR e seis jornadas simuladas do 13D. [Procedimento e evidências](producao.md)
 
-### Preparação operacional do 14B
+### Encerramento do 14B
 
-Sobre o checkpoint publicado do 14A em `9e66a18`, o 14B preparou scripts de inicialização, backup e diagnóstico do Funnel. O desenvolvedor provisionou `lex_prod` em cluster separado em `127.0.0.1:55480`, aplicou V15 e confirmou acesso HTTPS básico em publicação temporária, inclusive por celular em 4G. A verificação que abriu a preparação da homologação encontrou a publicação encerrada. Permanecem pendentes os fluxos autenticados por HTTPS, a análise dos cabeçalhos do Funnel, o backup efetivo e a validação de capacidade do 14C. [Evidências operacionais](producao.md#operação-do-14b)
+O 14B validou a implantação local em cluster dedicado com schema V15 e o acesso HTTPS externo por 4G em publicação temporária. O primeiro backup de `lex_prod` foi concluído em 01/12/2026 às 00h33min42s, com 116.944 bytes e SHA-256 conferido. O diagnóstico do marcador `192.0.2.14` ocorreu em loopback. O tratamento pelo Funnel permanece sem evidência externa e a aplicação continua ignorando cabeçalhos encaminhados. [Evidências operacionais](producao.md#operação-do-14b)
 
-A homologação usa PostgreSQL em `127.0.0.1:55482` e o JAR em `127.0.0.1:18082`, com dados persistentes por colaborador. A oportunidade de disponibilização depende da validação dessa instalação e da publicação dos scripts pelo desenvolvedor. [Roteiro de homologação](homologacao.md)
+A homologação independente foi publicada no GitHub em `92e32f3`. Em 01/12/2026, a reexecução de cinco jornadas Playwright autenticadas no Edge passou em 1,6 minuto com o JAR validado no 14A e o Funnel apontado exclusivamente para 18082. RA28 tem endereço público validado em janela de teste e depende dos serviços locais para disponibilidade. RA29 conserva a pendência do manual acadêmico. A próxima etapa é o **14C**, com restauração integral em base separada e dados representativos, cópia independente criptografada e teste de capacidade para 30 alunos. [Roteiro e evidências de homologação](homologacao.md)
 
 ## 6. Backlog e riscos
 

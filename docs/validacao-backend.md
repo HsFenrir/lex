@@ -1,6 +1,6 @@
 # LEX — Validação técnica do backend
 
-**14A APTO PARA COMMIT.** Parecer de 29/11/2026 após aprovação da suíte Java integral e validação do JAR. O 12A resolveu o impedimento de RA09 e RA21 para as operações cobertas pela correção. O 13D validou o frontend integrado. Demonstração, implantação, link público e manual de utilização continuam pendentes. [Resultados do 14A](#empacotamento-e-preparação-da-implantação)
+**14B APTO PARA COMMIT.** O 14A aprovou a suíte Java integral e o JAR. O 14B validou a implantação local, o acesso público por 4G, cinco jornadas autenticadas por HTTPS e o primeiro backup de produção com SHA-256 conferido. A demonstração e o manual acadêmico permanecem pendentes. [Resultados do 14A](#empacotamento-e-preparação-da-implantação) · [Evidências operacionais do 14B](producao.md#operação-do-14b)
 
 ## Base e evidências históricas do 12A
 
@@ -49,7 +49,7 @@ Caminhos relativos a `/api/v1`. `E` é `/empresas/{empresaId}`, `X` é `E/exerci
 | RA25 PDF do Balancete | `BalanceteService`, GET `X/relatorios/balancete/pdf` | MVC verifica os totais oficiais do recorte. | **A**. |
 | RA26 PDF do BP | `BalancoPatrimonialService`, GET `X/relatorios/bp/pdf` | MVC confere valor por data-base e patrimônio líquido. | **A**. |
 | RA27 PDF da DRE | `DreService`, GET `X/relatorios/dre/pdf` | MVC verifica resultado líquido, sinal e centavos em valor elevado. | **A**. A exportação permanece obrigatória. |
-| RA28 Link público | Hospedagem e origem HTTPS | JAR executável empacotado. Disponibilidade externa ainda precisa de validação. | **D**. |
+| RA28 Link público | Hospedagem e origem HTTPS | `https://lex.tailb867df.ts.net/` validado por 4G em janelas de produção e homologação. Cinco jornadas autenticadas passaram pela origem HTTPS de homologação. A disponibilidade durante a apresentação depende dos serviços locais e do Funnel ativos. | **C**. |
 | RA29 Manual de utilização | Documentação de entrega | Guias técnicos e manual da identidade disponíveis. Manual de utilização pendente. | **D**. |
 
 O 13D cruzou a matriz com as rotas do frontend e as jornadas reais e simuladas. As evidências integradas abrangem os relatórios e seus PDFs, abertura e escrituração, cadastro e contexto empresarial, estoque com PEPS, patrimônio, depreciação, conciliação, fechamento, continuidade e auditoria. RA06 é não aplicável, RA17 tem avaliação dirigida, e RA28 e RA29 dependem da entrega. [Cobertura do frontend](../frontend/README.md#13d--validação-final)
@@ -88,6 +88,6 @@ O JAR único foi inspecionado e executado em ambiente descartável. O frontend p
 
 ## Próxima etapa
 
-**Incremento 14B — Preparação da implantação.** A etapa prevê `lex_prod` e usuário dedicado, backup e restauração, origem HTTPS pública e validação do proxy. A prova de capacidade no equipamento da apresentação pertence ao 14C. [Hospedagem definida](andamento.md#hospedagem-definida-para-o-teste-acadêmico)
+**Incremento 14C — Restauração e capacidade.** A etapa prevê restauração em base independente com dados contábeis representativos, cópia independente criptografada e avaliação de capacidade para 30 alunos no equipamento da apresentação. [Encerramento do 14B](andamento.md#encerramento-do-14b)
 
 A meta interna é 30/11/2026 e o prazo acadêmico é 02/12/2026. Conformidade integral de acessibilidade, capacidade, implantação, link, manual e demonstração requerem evidência própria.
