@@ -445,6 +445,10 @@ No checkpoint `a5491cb`, o 14C preparou a trava de destino para os ensaios HTTPS
 
 O ensaio local aprovou 30 sessões, 1.498 requisições, cinco minutos de uso misto e 64 lançamentos conciliados em 11 empresas fictícias. A persistência desses registros foi confirmada após reinício. As duas restaurações independentes confirmaram V15, chaves estrangeiras e leitura SQL restrita dos valores e eventos representativos. Pela origem HTTPS, 30 sessões autenticadas concluíram 222 requisições em 144,10 s, com entrada escalonada, consultas em grupos de dez e recuperação dos 12 casos de 429. O operador informou que realizou a cópia em pendrive criptografado, com verificação independente ainda por apresentar. [Métricas, recuperação e limites](capacidade-recuperacao.md)
 
+### Incremento 15 — Manual e entrega
+
+Em 02/12/2026, o desenvolvedor concluiu a validação prática e aprovou o Manual de Utilização do LEX que produziu em PDF e DOCX. Os dois arquivos aprovados estão no repositório local em `docs/manual/`, com integridade confirmada por SHA-256. [Checklist de entrega](entrega-academica.md)
+
 ## 6. Backlog e riscos
 
 - Regularizar calendários históricos com lacunas e saldos iniciais legados fora das condições atuais de importação. [Decisões e cronograma](decisoes-e-cronograma.md).

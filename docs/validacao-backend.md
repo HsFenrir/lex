@@ -1,6 +1,6 @@
 # LEX — Validação técnica do backend
 
-**14B APTO PARA COMMIT.** O 14A aprovou a suíte Java integral e o JAR. O 14B validou a implantação local, o acesso público por 4G, cinco jornadas autenticadas por HTTPS e o primeiro backup de produção com SHA-256 conferido. A demonstração e o manual acadêmico permanecem pendentes. [Resultados do 14A](#empacotamento-e-preparação-da-implantação) · [Evidências operacionais do 14B](producao.md#operação-do-14b)
+**14B APTO PARA COMMIT.** O 14A aprovou a suíte Java integral e o JAR. O 14B validou a implantação local, o acesso público por 4G, cinco jornadas autenticadas por HTTPS e o primeiro backup de produção com SHA-256 conferido. A demonstração permanece pendente. [Resultados do 14A](#empacotamento-e-preparação-da-implantação) · [Evidências operacionais do 14B](producao.md#operação-do-14b)
 
 ## Base e evidências históricas do 12A
 
@@ -50,7 +50,7 @@ Caminhos relativos a `/api/v1`. `E` é `/empresas/{empresaId}`, `X` é `E/exerci
 | RA26 PDF do BP | `BalancoPatrimonialService`, GET `X/relatorios/bp/pdf` | MVC confere valor por data-base e patrimônio líquido. | **A**. |
 | RA27 PDF da DRE | `DreService`, GET `X/relatorios/dre/pdf` | MVC verifica resultado líquido, sinal e centavos em valor elevado. | **A**. A exportação permanece obrigatória. |
 | RA28 Link público | Hospedagem e origem HTTPS | `https://lex.tailb867df.ts.net/` validado por 4G em janelas de produção e homologação. Cinco jornadas autenticadas passaram pela origem HTTPS de homologação. A disponibilidade durante a apresentação depende dos serviços locais e do Funnel ativos. | **C**. |
-| RA29 Manual de utilização | Documentação de entrega | Guias técnicos e manual da identidade disponíveis. Manual de utilização pendente. | **D**. |
+| RA29 Manual de utilização | Documentação de entrega | Manual produzido, validado na prática e aprovado pelo desenvolvedor em 02/12/2026. PDF e DOCX presentes no repositório local, com SHA-256 conferidos. | **C**. |
 
 O 13D cruzou a matriz com as rotas do frontend e as jornadas reais e simuladas. As evidências integradas abrangem os relatórios e seus PDFs, abertura e escrituração, cadastro e contexto empresarial, estoque com PEPS, patrimônio, depreciação, conciliação, fechamento, continuidade e auditoria. RA06 é não aplicável, RA17 tem avaliação dirigida, e RA28 e RA29 dependem da entrega. [Cobertura do frontend](../frontend/README.md#13d--validação-final)
 

@@ -24,6 +24,8 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | [Empacotamento e produção](docs/producao.md) | JAR único, configuração externa e hospedagem |
 | [Identidade visual](docs/identidade-visual.md) | Diretrizes da marca aprovada e implementação de interface |
 | [Manual de identidade visual (PDF)](docs/Manual_Identidade_Visual_LEX.pdf) | Referência oficial da marca, versão acadêmica 1.0 |
+| [Manual de Utilização do LEX (PDF)](docs/manual/Manual_Utilizacao_LEX.pdf) | Validado e aprovado pelo desenvolvedor em 02/12/2026. PDF e DOCX presentes no repositório local, com integridade conferida |
+| [Checklist de entrega acadêmica](docs/entrega-academica.md) | Preparação da aula, publicação e encerramento |
 | [AGENTS.md](AGENTS.md) | Orientações para desenvolvimento assistido por agentes |
 
 ## Funcionalidades
@@ -40,7 +42,7 @@ O LEX busca transformar operações empresariais em registros contábeis rastre�
 | Auditoria | Histórico empresarial e pessoal com trilha de escrituração manual, abertura, estornos e catálogo complementada no 12A |
 | API HTTP | 64 endpoints, sendo seis de autenticação, 52 contábeis e seis de exportação PDF |
 | PDFs | Histórico integral dos lançamentos, Diário, Razão integral, Balancete, Balanço Patrimonial e DRE. O Razão aceita emissão individual pela mesma rota |
-| Interface, implantação e manual | Frontend integrado à main pelo PR #1 em `789f1fe`. JAR único validado no 14A. Acesso HTTPS básico à produção verificado em janela temporária. Manual acadêmico pendente |
+| Interface, implantação e manual | Frontend integrado à main pelo PR #1 em `789f1fe`. JAR único validado no 14A. Acesso HTTPS básico à produção verificado em janela temporária. Manual acadêmico validado e aprovado pelo desenvolvedor |
 
 O **14A foi publicado em `9e66a18`**. A suíte oficial aprovou **259 testes Java**, com zero falhas, erros ou ignorados, em PostgreSQL 18.4, base `lex_test` e schema V15. Passaram também **29 testes Vitest** e **quatro jornadas reais Playwright** contra o JAR. As seis jornadas simuladas foram reaproveitadas do 13D. O **14B** também prepara a homologação local para o colaborador. [Evidências e parecer](docs/validacao-backend.md)
 
@@ -316,4 +318,4 @@ O frontend pode usar fixtures fictícias explicitamente marcadas enquanto integr
 
 ## Entrega acadêmica
 
-A entrega deverá incluir link funcional, manual de utilização e demonstração dos fluxos obrigatórios. O manual permanece pendente. A hospedagem prevista é no computador da apresentação, com entrada HTTPS pelo Tailscale Funnel. `https://lex.tailb867df.ts.net/` foi validado para acesso básico em uma publicação temporária. A disponibilidade depende de nova publicação autorizada e dos processos locais ativos. A licença de distribuição do projeto permanece por definir.
+A entrega inclui link funcional, manual de utilização e demonstração dos fluxos obrigatórios. O desenvolvedor produziu o manual, concluiu sua validação prática e o aprovou em 02/12/2026. O PDF e o DOCX aprovados estão no repositório local em `docs/manual/`, com SHA-256 conferidos. A hospedagem prevista é no computador da apresentação, com entrada HTTPS pelo Tailscale Funnel. `https://lex.tailb867df.ts.net/` foi validado para acesso básico em uma publicação temporária. A disponibilidade depende de nova publicação autorizada e dos processos locais ativos. A licença de distribuição do projeto permanece por definir.
