@@ -165,6 +165,8 @@ Para executar o frontend em desenvolvimento, use Node 24, `npm ci` e `npm run de
 
 ## Homologação local no Windows
 
+Na busca de contas, digite parte da descrição ou do código e abra o seletor para escolher uma opção. A busca ignora acentos e diferenças entre maiúsculas e minúsculas. Se o fechamento for bloqueado por divergência, a mensagem exibe o diagnóstico e os saldos em formato brasileiro. [Roteiro de homologação](docs/homologacao.md)
+
 Cada colaborador roda uma instância no próprio computador. A homologação usa o JAR unificado, o perfil `prod` e cookies Secure. Seu cluster SCRAM escuta em `127.0.0.1:55482`, com banco `lex_homolog` e papel `lex_homolog_app`. A produção usa cluster, banco, portas e credenciais próprios. Utilize exclusivamente dados fictícios.
 
 1. Instale Git e abra PowerShell no Windows. Para compilar, use JDK 21, Node 24, npm e Maven Wrapper. Para executar, use Java 21, binários PostgreSQL 18 e um navegador. Ferramentas PostgreSQL ficam no PATH ou no diretório padrão do instalador.
@@ -195,7 +197,7 @@ Cada colaborador roda uma instância no próprio computador. A homologação usa
 
 4. Para uma janela HTTPS autorizada no host Tailscale configurado, confirme que a produção está parada e confira `tailscale serve status` e `tailscale funnel status`. Com a porta HTTPS 443 livre, execute `tailscale funnel --bg 18082`. Confira que a rota pública aponta exclusivamente para 18082 antes de abrir `https://lex.tailb867df.ts.net/`.
 
-5. Para encerrar, confirme o alvo 18082 no status e, se for a publicação da porta 443, execute `tailscale funnel --https=443 18082 off`. Confira o status novamente. Pressione Ctrl+C no terminal do JAR. Para parar só o cluster dedicado após a JVM, use:
+5. Para encerrar, confirme o alvo 18082 no status e, se for a única publicação em segundo plano na porta 443, execute `tailscale funnel --bg --https=443 off`. Confira o status novamente. Pressione Ctrl+C no terminal do JAR. Para parar só o cluster dedicado após a JVM, use:
 
    ```powershell
    $lexPgCtl = Join-Path $env:ProgramFiles 'PostgreSQL\18\bin\pg_ctl.exe'
@@ -281,7 +283,7 @@ O desenvolvedor confirmou em 4G o acesso público à homologação durante uma j
 
 5. **Valide em `http://127.0.0.1:18080`.** Confirme o listener exclusivo em loopback, Flyway V15, validação Hibernate, HTML, assets e uma rota direta. O desenvolvedor confirmou a inicialização e as respostas básicas da base final durante a janela de validação do 14B.
 6. **Publique temporariamente após validação local e autorização.** Confira `tailscale serve status` e `tailscale funnel status` antes de abrir o túnel. Com a configuração livre e o hostname esperado, execute `tailscale funnel 18080` em outro terminal e confira `tailscale funnel status`. O endereço pretendido é `https://lex.tailb867df.ts.net/`. Use instância descartável para jornadas que gravam dados. O modo `--bg` persiste até desativação e, se usado no dia da apresentação, requer acompanhamento explícito. A disponibilidade depende do processo Java, do PostgreSQL local e do Funnel.
-7. **Encerre a publicação e a aplicação.** Pressione Ctrl+C no terminal do Funnel em primeiro plano e confira `tailscale funnel status`. Para o modo em segundo plano, se o status confirmar que a única configuração da porta HTTPS 443 é a publicação do LEX, execute `tailscale funnel --https=443 18080 off` e confira novamente. Encerre o Java com Ctrl+C no terminal da aplicação e confirme que a porta 18080 foi liberada. Para parar somente o cluster dedicado, após o backup autorizado, use `pg_ctl -D <diretorio-do-cluster> -m fast -w stop`.
+7. **Encerre a publicação e a aplicação.** Pressione Ctrl+C no terminal do Funnel em primeiro plano e confira `tailscale funnel status`. Para o modo em segundo plano, se o status confirmar que a única configuração da porta HTTPS 443 é a publicação do LEX, execute `tailscale funnel --bg --https=443 off` e confira novamente. Encerre o Java com Ctrl+C no terminal da aplicação e confirme que a porta 18080 foi liberada. Para parar somente o cluster dedicado, após o backup autorizado, use `pg_ctl -D <diretorio-do-cluster> -m fast -w stop`.
 8. **Faça backups quando autorizado.** Prepare uma pasta existente com ACL restrita fora do repositório e execute `./scripts/backup-prod.ps1 -Diretorio <pasta-restrita>`. Os hashes dos dumps inicial e representativo conferiram. Ambos foram restaurados em bases independentes com V15 e 47 chaves estrangeiras validadas em cada base. O operador informou que concluiu a cópia em pendrive criptografado. A comprovação independente da mídia e de seus hashes ainda não foi apresentada. A retenção inicial proposta é de sete dias.
 9. **Recupere em um cluster separado após autorização.** Verifique o hash do dump e provisione um PostgreSQL 18 em loopback na porta 55484 com SCRAM. Confira com `psql` a identidade `lex_restore_14c`, a porta e o diretório antes de criar uma base vazia como `lex_restore_inicial_14c`. Use `pg_restore -h 127.0.0.1 -p 55484 -U lex_restore_admin -W -d lex_restore_inicial_14c --exit-on-error --no-owner --no-privileges <arquivo.dump>`. Valide a V15, as restrições e os registros recuperados. Confira o SHA-256 também na cópia independente criptografada. [Comandos de provisionamento e critérios de recuperação](docs/capacidade-recuperacao.md#restauração-isolada)
 

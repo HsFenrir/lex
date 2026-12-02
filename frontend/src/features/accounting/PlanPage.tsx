@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { Button, DataTable, EmptyState, ErrorState, Input, Loading, PageHeader } from '../../components/ui'
 import { useCompanyContext } from '../companies/context'
 import { ContextRequired } from './Controls'
-import { enumLabel } from './model'
+import { accountSearchText, enumLabel, matchesAccount } from './model'
 import { usePlan } from './queries'
 import type { Account } from './types'
 
@@ -18,7 +18,7 @@ function PlanContent({ companyId }: { companyId: string }) {
   const query = usePlan(companyId)
   const [search, setSearch] = useState('')
   const [closed, setClosed] = useState<Set<string>>(new Set())
-  const term = search.trim().toLocaleLowerCase('pt-BR')
+  const term = accountSearchText(search)
 
   if (query.isPending) return <Loading />
   if (query.isError) return <ErrorState error={query.error} retry={() => void query.refetch()} />
@@ -35,7 +35,7 @@ function PlanContent({ companyId }: { companyId: string }) {
       ...(closed.has(account.id) ? [] : visible(account.id, depth + 1)),
     ])
   }
-  const rows = term ? accounts.filter(account => (account.codigo + ' ' + account.descricao).toLocaleLowerCase('pt-BR').includes(term))
+  const rows = term ? accounts.filter(account => matchesAccount(account, term))
     .map(account => ({ account, depth: 0 })) : visible(null, 0)
 
   return <>

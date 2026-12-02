@@ -22,6 +22,14 @@ export function accountLabel(account: Pick<Account, 'codigo' | 'descricao'>) {
   return account.codigo + ' · ' + account.descricao
 }
 
+export function accountSearchText(value: string) {
+  return value.trim().normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('pt-BR')
+}
+
+export function matchesAccount(account: Pick<Account, 'codigo' | 'descricao'>, term: string) {
+  return accountSearchText(account.codigo + ' ' + account.descricao).includes(term)
+}
+
 export function enumLabel(value: string | null | undefined) {
   return value?.toLocaleLowerCase('pt-BR').replaceAll('_', ' ').replace(/^./, letter => letter.toUpperCase()) ?? '—'
 }

@@ -65,11 +65,11 @@ export function Alert({ children, tone = 'info' }: { children: ReactNode; tone?:
   </div>
 }
 
-export function ErrorState({ error, retry }: { error: unknown; retry?: () => void }) {
+export function ErrorState({ error, retry, message }: { error: unknown; retry?: () => void; message?: string }) {
   const api = error instanceof ApiError ? error : undefined
   const blocked = useCooldown(api?.retryAt)
   return <Alert tone="error">
-    {api?.message ?? 'Não foi possível concluir. Tente novamente.'}
+    {message ?? api?.message ?? 'Não foi possível concluir. Tente novamente.'}
     {blocked > 0 && <p>Aguarde {blocked} s antes de tentar novamente.</p>}
     {retry && <div className="error-action"><Button variant="secondary" onClick={retry} disabled={blocked > 0}>Tentar novamente</Button></div>}
   </Alert>

@@ -64,6 +64,19 @@ REVOKE CONNECT ON DATABASE postgres, template1 FROM PUBLIC;
 REVOKE ALL ON DATABASE lex_homolog FROM PUBLIC;
 ```
 
+## Revalidação de HOM-002 e HOM-001
+
+- Em estoque ou aquisição patrimonial, digite parte do código ou da descrição em **Buscar contrapartida**, inclusive sem acentos. Confira a quantidade de resultados, abra o seletor pelo teclado e escolha explicitamente uma conta. Uma pesquisa sem correspondência deve avisar, mesmo quando uma conta anterior continua selecionada. Ao limpar a busca, a lista de contas elegíveis volta a aparecer. Repita a busca no Plano de contas e no seletor de partidas ou do Razão.
+- Em um fechamento bloqueado por divergência, confira o diagnóstico em português e os valores em reais. A mensagem de confirmação continua exibindo o resultado do servidor, com formatação de apresentação.
+
+O pacote corrigido foi reconstruído em 02/12/2026 com `./scripts/package-prod.ps1 -Offline`. O arquivo `target/lex-0.0.1-SNAPSHOT.jar` tem 65.742.702 bytes e SHA-256 `AA3936429AD5512498F1B8073647300D9E01F2E0FE8E4132ED3B05877F0D0D5A`. No Edge, os estáticos extraídos desse JAR passaram pela verificação dirigida de contrapartida, plano de contas e fechamento. As respostas da API foram simuladas, inclusive o bloqueio 409 do fechamento. O teste confirma a apresentação do frontend e a preservação do bloqueio exibido.
+
+O preflight fixa o SHA-256 do pacote HOM e preserva o hash do artefato original do 14C como referência histórica. A comparação das entradas dos JARs confirmou que somente `index.html` e o bundle JavaScript mudaram, com 251 classes e 15 migrations idênticas. As evidências de capacidade do 14C continuam vinculadas ao artefato original.
+
+Com somente a homologação em execução e o Funnel desligado, rode `./scripts/preflight-homolog.ps1 -Atestar` na raiz. Em `frontend`, execute `npm.cmd run test:browser -- --config=playwright.hom-fixes.config.ts`. O cenário usa uma empresa fictícia nova, cria divergência patrimonial controlada, confirma o bloqueio HTTP 409 e tenta fechar após a regularização por estorno. Após aprovação local e autorização de publicação, confirme a rota exclusiva para 18082 e use `LEX_E2E_HOMOLOG_HTTPS=1` na sessão do runner. O modo HTTPS conserva o preflight obrigatório e inclui a checagem dirigida de sessão, CSRF e isolamento.
+
+Em 02/12/2026, o Edge aprovou um cenário local com backend real em 14,2 s e dois cenários HTTPS em 16,5 s. A atestação confirmou `lex_homolog_14b`, `lex_homolog`, V15 e a rota pública exclusiva para 18082. As buscas passaram em Estoque, Patrimônio, partidas e Plano de contas. O fechamento retornou 409 para a divergência patrimonial fictícia, apresentou o diagnóstico traduzido em reais e conservou a competência aberta. Após o estorno, o fechamento retornou 200 e a competência ficou encerrada. A regressão HTTPS também aprovou cookies, CSRF e isolamento. Os cadastros usados pelo teste foram gerados para essas jornadas.
+
 ## Registro de defeitos
 
 Anote checkpoint ou SHA-256, navegador e versão, módulo, passos de reprodução, comportamento esperado e observado. Informe se o defeito ocorre em sessão nova ou após reiniciar. Compartilhe somente evidências fictícias, com tokens, cookies e senhas removidos. Este roteiro apoia os testes técnicos. O manual acadêmico permanece no incremento 15.

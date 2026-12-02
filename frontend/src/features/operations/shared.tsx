@@ -77,7 +77,7 @@ function OperationalVisit() {
   } }}><Outlet /></OperationWrites.Provider>
 }
 
-export function OperationForm<T>({ title, confirm, children, submit, result, refresh, complete = true, compact = false }: {
+export function OperationForm<T>({ title, confirm, children, submit, result, refresh, complete = true, compact = false, errorMessage }: {
   title: string
   confirm: string
   children?: ReactNode
@@ -86,6 +86,7 @@ export function OperationForm<T>({ title, confirm, children, submit, result, ref
   refresh: () => Promise<void>
   complete?: boolean
   compact?: boolean
+  errorMessage?: (error: unknown) => string | undefined
 }) {
   const [snapshot, setSnapshot] = useState<() => Promise<T>>()
   const [outcome, setOutcome] = useState<{ value: T }>()
@@ -110,7 +111,7 @@ export function OperationForm<T>({ title, confirm, children, submit, result, ref
       {children}
       <div><Button type="submit" disabled={blocked > 0}>{title}</Button></div>
     </form>}
-    {snapshot && <AccountingConfirm title={'Confirmar ' + title.toLocaleLowerCase('pt-BR')}
+    {snapshot && <AccountingConfirm title={'Confirmar ' + title.toLocaleLowerCase('pt-BR')} errorMessage={errorMessage}
       close={() => setSnapshot(undefined)} action={async () => {
         writes.set(title, { status: 'sending' })
         try {

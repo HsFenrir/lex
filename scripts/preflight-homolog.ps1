@@ -16,9 +16,12 @@ if ($listeners.Count -ne 2 -or $web.Count -ne 1 -or $pg.Count -ne 1 -or
 $java = Get-CimInstance Win32_Process -Filter "ProcessId=$($web[0].OwningProcess)"
 $jar = Get-Item -LiteralPath "$PSScriptRoot/../target/lex-0.0.1-SNAPSHOT.jar"
 $hash = (Get-FileHash -LiteralPath $jar.FullName).Hash
+# Atestacao atual: HOM-001/HOM-002. Evidencias historicas do 14C:
+# F33C3C879D489DD1C8BA01515F8F3BCAFCAB53D8B6992E566B0AF64935BD4E65
+$hashAprovado = 'AA3936429AD5512498F1B8073647300D9E01F2E0FE8E4132ED3B05877F0D0D5A'
 if ($java.Name -ne 'java.exe' -or $java.CommandLine -notmatch [regex]::Escape($jar.FullName) -or
     $java.CommandLine -notmatch '(?:^|\s)--spring\.profiles\.active=prod(?:\s|$)' -or
-    $hash -ne 'F33C3C879D489DD1C8BA01515F8F3BCAFCAB53D8B6992E566B0AF64935BD4E65') {
+    $hash -ne $hashAprovado) {
     throw 'JVM ou JAR divergente do checkpoint validado.'
 }
 Assert-AclHomolog

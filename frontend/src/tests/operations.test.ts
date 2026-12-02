@@ -1,6 +1,16 @@
 import { expect, it } from 'vitest'
 import { readDecimal } from '../features/operations/shared'
 import { parseApiJson } from '../lib/json'
+import { ApiError } from '../lib/http'
+import { closingErrorMessage } from '../features/operations/reconciliation'
+
+it('formata somente a apresentação do bloqueio oficial por divergência', () => {
+  const detail = 'Conciliação operacional com divergências: 1.2.01 Imobilizado (IMOBILIZADO): DIVERGENCIA_LANCAMENTO_MANUAL, contábil 1234.56, operacional 1400, diferença -165.44, pendente de importação 0'
+  const error = new ApiError(409, { code: 'CONFLITO_ESTADO', detail })
+  expect(closingErrorMessage(error)).toBe('Conciliação operacional com divergências: 1.2.01 Imobilizado (Imobilizado): Diferença explicada por lançamento manual, contábil R$\u00a01.234,56, operacional R$\u00a01.400,00, diferença −R$\u00a0165,44, pendente de importação R$\u00a00,00')
+  expect(error.message).toBe(detail)
+  expect(closingErrorMessage(new ApiError(409, { code: 'CONFLITO_ESTADO', detail: 'O período está fechado.' }))).toBeUndefined()
+})
 
 function decimal(value: string, scale: number, allowZero = false) {
   const data = new FormData()

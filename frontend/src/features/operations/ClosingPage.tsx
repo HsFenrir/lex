@@ -6,15 +6,8 @@ import { ContextRequired, DateValue } from '../accounting/Controls'
 import { enumLabel, params } from '../accounting/model'
 import { yearPath } from '../companies/context'
 import { EntryReference, MoneyValue, OperationForm, QueryContent, useOperationalApi, useOperationalContext, useOperationalRead } from './shared'
+import { closingErrorMessage, diagnostics } from './reconciliation'
 import type { AnnualClosing, Reconciliation } from './types'
-
-const diagnostics: Record<string, string> = {
-  DIVERGENCIA_OPERACIONAL: 'Divergência operacional',
-  DIVERGENCIA_LANCAMENTO_MANUAL: 'Diferença explicada por lançamento manual',
-  SALDO_PENDENTE_DE_IMPORTACAO: 'Saldo pendente de importação',
-  CONCILIADO: 'Conciliado',
-  SEM_NECESSIDADE_DE_CONTROLE: 'Sem necessidade de controle auxiliar',
-}
 
 export function ClosingPage() {
   const { company, year, scope } = useOperationalContext()
@@ -58,7 +51,7 @@ function ClosingScope() {
       {monthly && <Alert tone="success">Competência encerrada em <DateValue value={monthly} />.</Alert>}
       {open && period?.mes === 12 && <Alert tone="info">Dezembro é encerrado junto com o exercício.</Alert>}
       {year.status === 'ABERTO' && <div className="actions">
-        {open && period && period.mes !== 12 && <OperationForm compact title="Encerrar competência"
+        {open && period && period.mes !== 12 && <OperationForm compact title="Encerrar competência" errorMessage={closingErrorMessage}
           confirm={`Encerrar ${monthName(period.mes)} de ${year.ano} em ${company?.razaoSocial}? O período ficará indisponível para novas escriturações.`}
           submit={async () => {
             select({ companyId, yearId: year.id, periodId: period.id })
@@ -66,7 +59,7 @@ function ClosingScope() {
             setMonthly(saved.dataFinal)
             return saved
           }} result={() => 'Competência encerrada.'} refresh={() => refresh(true)} />}
-        <OperationForm compact title="Encerrar exercício"
+        <OperationForm compact title="Encerrar exercício" errorMessage={closingErrorMessage}
           confirm={`Encerrar ${year.ano} em ${company?.razaoSocial}? O servidor registra as transferências e a continuidade aplicáveis.`}
           submit={async () => {
             select({ companyId, yearId: year.id, periodId: period?.id })

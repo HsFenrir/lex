@@ -6,7 +6,7 @@ import { Alert, Button, Dialog, ErrorState, Input, Select, useCooldown } from '.
 import { useCommand, readField } from '../../hooks/use-command'
 import { formatMoney } from '../../lib/decimal'
 import { localDate } from '../../lib/calendar'
-import { accountLabel, fromCents, readAmount, totals } from './model'
+import { accountLabel, accountSearchText, fromCents, matchesAccount, readAmount, totals } from './model'
 import type { Account, LineInput } from './types'
 
 export function useDraftGuard(dirty: boolean, pending = false) {
@@ -43,16 +43,24 @@ export function AccountPicker({ accounts, optional = false, error, name = 'conta
 }) {
   const [search, setSearch] = useState('')
   const [selected, setSelected] = useState('')
-  const match = search.trim().toLocaleLowerCase('pt-BR')
-  const choices = accounts.filter(account => account.id === selected || accountLabel(account).toLocaleLowerCase('pt-BR').includes(match))
-  const picked = accounts.some(account => account.id === selected) ? selected : ''
+  const term = accountSearchText(search)
+  const matches = accounts.filter(account => matchesAccount(account, term))
+  const selectedAccount = accounts.find(account => account.id === selected)
+  const outsideMatches = selectedAccount && !matches.some(account => account.id === selected)
+  const choices = outsideMatches ? [selectedAccount, ...matches] : matches
+  const picked = selectedAccount?.id ?? ''
   return <div className="account-picker">
     <Input label={label === 'Conta contábil' ? 'Buscar conta por código ou nome' : 'Buscar ' + label.toLocaleLowerCase('pt-BR')} type="search" value={search} onChange={event => setSearch(event.target.value)} />
     <Select label={label} name={name} required={!optional} value={picked} error={error} onChange={event => setSelected(event.target.value)}>
       <option value="">{optional ? 'Todas as contas analíticas (Razão integral)' : 'Selecione uma conta'}</option>
       {choices.map(account => <option value={account.id} key={account.id}>{accountLabel(account)}{account.ativa ? '' : ' (inativa)'}</option>)}
     </Select>
-    {choices.length === 0 && <p className="hint" role="status">Nenhuma conta disponível para esta busca.</p>}
+    <div aria-live="polite" aria-atomic="true">
+      {matches.length === 0 ? <p className="hint">Nenhuma conta disponível para esta busca.</p>
+        : term && <p className="hint">{matches.length === 1 ? '1 conta encontrada.' : `${matches.length} contas encontradas.`} Abra a lista para escolher.</p>}
+      {outsideMatches &&
+        <p className="hint">A conta selecionada foi mantida fora dos resultados.</p>}
+    </div>
   </div>
 }
 
@@ -93,8 +101,9 @@ export function DateRange({ min, max, from = min, until = max }: { min: string; 
   </div>
 }
 
-export function AccountingConfirm({ title, children, action, close, destructive }: {
+export function AccountingConfirm({ title, children, action, close, destructive, errorMessage }: {
   title: string; children: ReactNode; action: () => Promise<void>; close: () => void; destructive?: boolean
+  errorMessage?: (error: unknown) => string | undefined
 }) {
   const command = useCommand()
   const blocked = useCooldown(command.retryAt)
@@ -103,7 +112,7 @@ export function AccountingConfirm({ title, children, action, close, destructive 
   }
   return <Dialog title={title} onClose={close} busy={command.pending}>
     {children}
-    {command.error != null && <ErrorState error={command.error} />}
+    {command.error != null && <ErrorState error={command.error} message={errorMessage?.(command.error)} />}
     <form className="actions" onSubmit={submit} aria-busy={command.pending}>
       <Button variant="secondary" onClick={close} disabled={command.pending}>Voltar</Button>
       <Button variant={destructive ? 'danger' : 'primary'} type="submit" disabled={command.pending || blocked > 0}>
