@@ -73,6 +73,7 @@ Anote checkpoint ou SHA-256, navegador e versão, módulo, passos de reproduçã
 Antes de executar, confirme no host que somente a instância de homologação está publicada e que `tailscale funnel status` aponta a origem HTTPS exclusivamente para `127.0.0.1:18082`. Verifique a identidade de `lex_homolog` pelo procedimento de inicialização. As jornadas criam contas e empresas fictícias próprias e conservam esses registros para auditoria. Use os comandos em uma sessão PowerShell dedicada, partindo da raiz:
 
 ```powershell
+.\scripts\preflight-homolog.ps1 -Atestar -Https
 Set-Location frontend
 $env:LEX_E2E_LIVE = '1'
 $env:LEX_E2E_PACKAGED = '1'
@@ -88,5 +89,7 @@ Na retomada de 01/12/2026, a instância em 18082 respondeu em HTTP local com 200
 Na mesma data, o status do Funnel confirmou uma única rota pública para `127.0.0.1:18082`. As mesmas cinco respostas foram reproduzidas pela origem HTTPS com certificado verificado. O Edge aprovou cinco jornadas em 2,5 minutos, com contas e empresas fictícias próprias. As quatro jornadas existentes cobriram cadastro, login, recuperação de sessão, logout, abertura, escrituração e estorno, relatórios e PDFs, PEPS e CMV, patrimônio e depreciação, conciliação, fechamento e auditoria. A jornada dedicada verificou `LEXSESSION` com Secure, HttpOnly e SameSite=Lax, `403` sem CSRF ou com o token anterior ao login, criação com token renovado, `404` para acesso à empresa por outra conta e navegação direta com recarregamento da SPA.
 
 Após o reinício informado pelo desenvolvedor, a checagem confirmou o JAR com o hash aprovado, o perfil `prod`, a JVM em `127.0.0.1:18082`, suas conexões PostgreSQL em `127.0.0.1:55482` no cluster `lex_homolog_14b` e a rota exclusiva no Funnel. As portas de produção 18080 e 55480 estavam livres. A repetição confirmou as cinco respostas HTTPS esperadas e aprovou novamente as cinco jornadas no Edge em 1,6 minuto, com novos cadastros fictícios.
+
+A configuração Playwright do 14C exige a atestação local dos processos antes de habilitar as jornadas por HTTPS. Para carga de 30 sessões, use o gerador HTTP e mantenha o Funnel fechado. [Procedimento de capacidade](capacidade-recuperacao.md)
 
 O ambiente independente e suas instruções foram publicados no GitHub em `92e32f3`. O desenvolvedor encerrou a instância hospedada após a validação. A inspeção de encerramento confirmou a ausência de rota ativa no Funnel e de listeners nas portas 18082 e 55482. Cada colaborador pode continuar usando sua instância local.

@@ -439,6 +439,12 @@ O 14B validou a implantação local em cluster dedicado com schema V15 e o acess
 
 A homologação independente foi publicada no GitHub em `92e32f3`. Em 01/12/2026, a reexecução de cinco jornadas Playwright autenticadas no Edge passou em 1,6 minuto com o JAR validado no 14A e o Funnel apontado exclusivamente para 18082. RA28 tem endereço público validado em janela de teste e depende dos serviços locais para disponibilidade. RA29 conserva a pendência do manual acadêmico. A próxima etapa é o **14C**, com restauração integral em base separada e dados representativos, cópia independente criptografada e teste de capacidade para 30 alunos. [Roteiro e evidências de homologação](homologacao.md)
 
+### 14C — Capacidade, recuperação e persistência
+
+No checkpoint `a5491cb`, o 14C preparou a trava de destino para os ensaios HTTPS e um gerador de sessões HTTP independentes, com métricas e verificações contábeis. O hash do JAR e do backup inicial conferiram. A consulta ao índice do backup identificou formato customizado, PostgreSQL 18.4 e 192 entradas. [Método, comandos e estado das verificações](capacidade-recuperacao.md)
+
+O ensaio local aprovou 30 sessões, 1.498 requisições, cinco minutos de uso misto e 64 lançamentos conciliados em 11 empresas fictícias. A persistência desses registros foi confirmada após reinício. As duas restaurações independentes confirmaram V15, chaves estrangeiras e leitura SQL restrita dos valores e eventos representativos. Pela origem HTTPS, 30 sessões autenticadas concluíram 222 requisições em 144,10 s, com entrada escalonada, consultas em grupos de dez e recuperação dos 12 casos de 429. O operador informou que realizou a cópia em pendrive criptografado, com verificação independente ainda por apresentar. [Métricas, recuperação e limites](capacidade-recuperacao.md)
+
 ## 6. Backlog e riscos
 
 - Regularizar calendários históricos com lacunas e saldos iniciais legados fora das condições atuais de importação. [Decisões e cronograma](decisoes-e-cronograma.md).
