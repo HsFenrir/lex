@@ -1,4 +1,5 @@
 # LEX — Sistema Contábil
+### Integrantes: Pedro Vitor Ferreira Martins e João Felipe Guimarães Queiroz Santos
 
 <img src="docs/assets/lex-logo-principal.png" alt="LEX — Sistema Contábil" width="360">
 
